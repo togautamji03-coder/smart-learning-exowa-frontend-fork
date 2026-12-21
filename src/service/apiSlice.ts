@@ -1,8 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
-//const BASE_URL = import.meta.env.VITE_API_URL || "https://school-demo-backend-forked.onrender.com/api";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "https://school-demo-backend-forked-new.onrender.com/api";
+const BACKEND_ORIGIN = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+const BASE_URL = `${BACKEND_ORIGIN}/api`;
 
 export const apiSlice = createApi({
   reducerPath: "api",
