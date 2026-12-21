@@ -1,25 +1,44 @@
 import { useEffect, useMemo, useState } from "react";
+import { useForm, type Resolver } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
 import { useGetChildrenListQuery } from "@/service/children";
+import { useGetChildrenListClassQuery } from "@/service/paper";
+import { useGetSubjectOptionsMutation } from "@/service/subject";
+import { useGetSyllabusOptionsMutation } from "@/service/syllabus";
 import { apiUrl } from "@/config";
 import UILayout from "@/UI/Elements/Layout";
+import DynamicForm from "@/UI/Form/DynamicForm";
+import { fields as paperFields, schema as paperSchema } from "@/Pages/Paper/config";
 import { BookOpenCheck, Bell, RefreshCw, ExternalLink, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ErrorToaster, SuccessToaster } from "@/UI/Elements/Toast";
 
-type Child = { _id: string; name: string; grade: string };
+type Child = { _id: string; name: string; grade: string; topics?: string[] };
 type CycleRecord = { _id: string; child?: Child; subject: string; syllabus: string; chapter: string; status: string; generationError?: string; insights?: { totalQuestions: number; attempted: number; correct: number; wrong: number; accuracy: number; nextAction: string }; paper?: { _id: string; questions?: unknown[] }; createdAt: string };
+type LearningCycleForm = { class: string; syllabus: string; topics: string; subject: string; chapter_from: string; language: string; no_of_question: string; confidence: string; remarks: string };
 const token = () => localStorage.getItem("token") || "";
 
 const LearningCycle = () => {
   const navigate = useNavigate();
   const { data: childrenResponse, isLoading: childrenLoading } = useGetChildrenListQuery({ page: 1, pageSize: 1000, search: "", filter: {}, sorting: {} });
   const children: Child[] = Array.isArray(childrenResponse?.data) ? childrenResponse.data : [];
+  const { data: childrenListClass } = useGetChildrenListClassQuery({});
   const [records, setRecords] = useState<CycleRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState("");
-  const [form, setForm] = useState({ grade: "", subject: "", syllabus: "CBSE", chapter: "", language: "English", questionCount: "10", confidence: "", remarks: "" });
+  const [currentClass, setCurrentClass] = useState<string | null>(null);
+  const [currentSubject, setCurrentSubject] = useState<string | null>(null);
+  const [currentSyllabus, setCurrentSyllabus] = useState<string | null>(null);
+  const [currentTopics, setCurrentTopics] = useState<{ value: string; label: string }[]>([]);
+  const methods = useForm<LearningCycleForm>({ resolver: yupResolver(paperSchema) as Resolver<LearningCycleForm>, defaultValues: { class: "", syllabus: "CBSE", topics: "", subject: "", chapter_from: "", language: "English", no_of_question: "10", confidence: "", remarks: "" } });
+  const selectedTopic = methods.watch("topics");
   const [notice, setNotice] = useState("");
+  const formFields = [
+    ...paperFields(useGetSubjectOptionsMutation, useGetSyllabusOptionsMutation, currentClass, setCurrentClass, currentSubject, setCurrentSubject, currentSyllabus, setCurrentSyllabus, children, childrenListClass, selectedTopic, currentTopics, setCurrentTopics),
+    { name: "confidence", label: "Chapter Confidence (Optional)", placeholder: "Select confidence", type: "select", options: [{ value: "", label: "Not specified" }, { value: "Easy", label: "Easy" }, { value: "Average", label: "Average" }, { value: "Difficult", label: "Difficult" }], fieldWrapperClassName: "col-span-6" },
+    { name: "remarks", label: "Remarks (Optional)", placeholder: "Optional note", type: "textarea", fieldWrapperClassName: "col-span-12" },
+  ];
 
   const loadRecords = async () => {
     setLoadingRecords(true);
@@ -36,21 +55,36 @@ const LearningCycle = () => {
   const readyCount = useMemo(() => records.filter((r) => r.status === "Assessment Ready").length, [records]);
   const pendingCount = useMemo(() => records.filter((r) => r.status === "Generating" || r.status === "Generation Failed").length, [records]);
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!form.grade || !form.subject.trim() || !form.syllabus.trim() || !form.chapter.trim()) { ErrorToaster("Please complete all required fields."); return; }
+  const submit = async (formData: LearningCycleForm) => {
+    if (!formData.class || !formData.topics || !formData.syllabus || !formData.subject || !formData.chapter_from || !formData.language || !formData.no_of_question) {
+      ErrorToaster("Please complete all required fields.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const response = await fetch(`${apiUrl}/api/learning-cycle`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` }, body: JSON.stringify(({ grade: form.grade, subject: form.subject, syllabus: form.syllabus, chapter: form.chapter, language: form.language, questionCount: form.questionCount, confidence: form.confidence, remarks: form.remarks })) });
+      const requestBody = {
+        grade: formData.class,
+        subject: formData.topics,
+        book: formData.subject,
+        syllabus: formData.syllabus,
+        chapter: formData.chapter_from,
+        language: formData.language,
+        questionCount: formData.no_of_question,
+        confidence: formData.confidence,
+        remarks: formData.remarks,
+      };
+      const response = await fetch(`${apiUrl}/api/learning-cycle`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}` }, body: JSON.stringify(requestBody) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.message || "Unable to generate assessment");
       SuccessToaster(payload?.message || "Chapter completed and assessment generated.");
       if (payload?.data?.status === "Assessment Ready") setNotice(`${payload.data.subject} – ${payload.data.chapter}: assessment is ready.`);
       await loadRecords();
-      setForm((old) => ({ ...old, chapter: "", confidence: "", remarks: "" }));
+      methods.reset({ class: "", syllabus: "CBSE", topics: "", subject: "", chapter_from: "", language: "English", no_of_question: "10", confidence: "", remarks: "" });
+      setCurrentClass(null); setCurrentSubject(null); setCurrentSyllabus(null); setCurrentTopics([]);
     } catch (error: any) { ErrorToaster(error.message || "Something went wrong"); await loadRecords(); }
     finally { setSubmitting(false); }
   };
+
 
   const retry = async (id: string) => {
     setRetrying(id);
@@ -78,26 +112,18 @@ const LearningCycle = () => {
 
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Bell className="mr-2 inline" size={16}/>{notice}</div>}
 
-      <form onSubmit={submit} className="rounded-xl border bg-white p-4 md:p-6 space-y-4">
+      <section className="rounded-xl border bg-white p-4 md:p-6 space-y-4">
         <div className="flex items-center gap-2"><BookOpenCheck className="text-blue-700"/><h2 className="text-lg font-semibold">Mark Chapter as Completed</h2></div>
         <p className="text-sm text-slate-500">Completion means the chapter has been studied. It does not mean mastery has already been achieved.</p>
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium">Grade / Class *
-            <select className="w-full rounded-lg border p-2.5 font-normal" value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} disabled={childrenLoading}>
-              <option value="">Select grade</option>{Array.from(new Set(children.map((child) => child.grade))).map((grade) => <option key={grade} value={grade}>Class {grade}</option>)}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">Subject *<input className="w-full rounded-lg border p-2.5 font-normal" placeholder="e.g. Mathematics" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })}/></label>
-          <label className="space-y-1 text-sm font-medium">Syllabus / Board *<input className="w-full rounded-lg border p-2.5 font-normal" placeholder="e.g. CBSE" value={form.syllabus} onChange={(e) => setForm({ ...form, syllabus: e.target.value })}/></label>
-          <label className="space-y-1 text-sm font-medium">Chapter name *<input className="w-full rounded-lg border p-2.5 font-normal" placeholder="Enter completed chapter" value={form.chapter} onChange={(e) => setForm({ ...form, chapter: e.target.value })}/></label>
-          <label className="space-y-1 text-sm font-medium">Assessment language<select className="w-full rounded-lg border p-2.5 font-normal" value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}><option>English</option><option>Hindi</option></select></label>
-          <label className="space-y-1 text-sm font-medium">Questions<select className="w-full rounded-lg border p-2.5 font-normal" value={form.questionCount} onChange={(e) => setForm({ ...form, questionCount: e.target.value })}><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option></select></label>
-          <label className="space-y-1 text-sm font-medium">Chapter confidence (optional)<select className="w-full rounded-lg border p-2.5 font-normal" value={form.confidence} onChange={(e) => setForm({ ...form, confidence: e.target.value })}><option value="">Not specified</option><option>Easy</option><option>Average</option><option>Difficult</option></select></label>
-          <label className="space-y-1 text-sm font-medium">Remarks (optional)<input className="w-full rounded-lg border p-2.5 font-normal" value={form.remarks} onChange={(e) => setForm({ ...form, remarks: e.target.value })} placeholder="Optional note"/></label>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><p className="max-w-xl text-xs text-slate-500">One common paper is generated per grade, syllabus, subject and chapter. Each student attempts it independently from their parent-selected profile.</p><button disabled={submitting || childrenLoading || children.length === 0} className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{submitting ? <><Loader2 className="mr-2 inline animate-spin" size={16}/>Generating…</> : "Complete Chapter & Generate Paper"}</button></div>
+        <DynamicForm
+          fields={formFields}
+          onSubmit={submit}
+          useFormMethods={methods}
+          showButton={false}
+          beforeButtonComponent={<div className="col-span-12 flex flex-wrap items-center justify-between gap-3 border-t px-4 pt-4"><p className="max-w-xl text-xs text-slate-500">One common paper is generated per grade, syllabus, subject and chapter. Each student attempts it independently from their parent-selected profile.</p><button type="submit" disabled={submitting || childrenLoading || children.length === 0} className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{submitting ? <><Loader2 className="mr-2 inline animate-spin" size={16}/>Generating…</> : "Complete Chapter & Generate Paper"}</button></div>}
+        />
         {children.length === 0 && !childrenLoading && <p className="text-sm text-amber-700">No student/child record found. Add a child first from the Children section.</p>}
-      </form>
+      </section>
 
       <section className="rounded-xl border bg-white p-4 md:p-6">
         <h2 className="mb-4 text-lg font-semibold">Learning Cycle History & Notifications</h2>
