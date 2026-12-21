@@ -27,10 +27,19 @@ const PaperView = () => {
     { skip: !id }
   );
 
-  const { data: children, refetch } = useGetChildrenListQuery({});
+  const loggedInRole = localStorage.getItem("role") || "";
+  const storedUser = (() => {
+    try { return JSON.parse(localStorage.getItem("user") || "null"); }
+    catch { return null; }
+  })();
+  const isChildLogin = loggedInRole === "child" || loggedInRole === "student";
+  const loggedInChild = storedUser?.childProfile;
+  const loggedInChildId = typeof loggedInChild === "string" ? loggedInChild : loggedInChild?._id;
+  const loggedInChildName = typeof loggedInChild === "object" ? loggedInChild?.name : storedUser?.name;
+  const { data: children, refetch } = useGetChildrenListQuery({}, { skip: isChildLogin });
   useEffect(() => {
-    refetch();
-  }, [refetch]);
+    if (!isChildLogin) refetch();
+  }, [refetch, isChildLogin]);
 
   useEffect(() => {
     DetailRefetch();
@@ -68,7 +77,7 @@ const PaperView = () => {
   const percentage = Math.max(0, (obtainedMarks / totalMarks) * 100).toFixed(2);
 
   const renderQuestions = () => {
-    const [selectedChild, setSelectedChild] = useState("");
+    const [selectedChild, setSelectedChild] = useState(isChildLogin ? (loggedInChildId || "") : "");
     const [generatedLink, setGeneratedLink] = useState("");
     const [selectedOption, setSelectedOption] = useState("");
     const [childOptions, setChildOptions] = useState([]);
@@ -76,12 +85,13 @@ const PaperView = () => {
     const [showGeneratedLink, setShowGeneratedLink] = useState(false);
 
     useEffect(() => {
+      if (isChildLogin) { setSelectedChild(loggedInChildId || ""); return; }
       const options = children?.data?.map((child) => ({
         label: child.name,
         value: child._id,
       }));
       setChildOptions(options);
-    }, [children?.data]);
+    }, [children?.data, isChildLogin, loggedInChildId]);
 
     const handleCopyOtp = () => {
       if (OTP) {
@@ -168,7 +178,7 @@ const PaperView = () => {
       <div className="space-y-4">
         {/* Generate Link and OTP Section */}
         <div className="mb-6">
-          {children?.data?.length === 0 ? (
+          {!isChildLogin && children?.data?.length === 0 ? (
             <div className="p-4">
               <UIButton size="lg" onClick={handleAddChild} className="w-full">
                 Don't Have a Child? Add One.
@@ -179,20 +189,26 @@ const PaperView = () => {
               <div className="p-4 space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center gap-4">
                   <div className="flex-1">
-                    <UISelect
-                      label="Select A Child"
-                      options={childOptions}
-                      placeholder="Choose an option"
-                      value={selectedOption}
-                      onChange={handleSelectChange}
-                    />
-                    {selectedChildName && (
+                    {isChildLogin ? (
                       <p className="text-sm text-gray-600 mt-2">
-                        Selected Child:{" "}
-                        <span className="font-bold text-blue-600">
-                          {selectedChildName}
-                        </span>
+                        Logged in as: <span className="font-bold text-blue-600">{loggedInChildName || "Child Account"}</span>
                       </p>
+                    ) : (
+                      <>
+                        <UISelect
+                          label="Select A Child"
+                          options={childOptions}
+                          placeholder="Choose an option"
+                          value={selectedOption}
+                          onChange={handleSelectChange}
+                        />
+                        {selectedChildName && (
+                          <p className="text-sm text-gray-600 mt-2">
+                            Selected Child:{" "}
+                            <span className="font-bold text-blue-600">{selectedChildName}</span>
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                   <div className="">
@@ -371,7 +387,7 @@ const PaperView = () => {
                 </button>
               </div>
               <p className="text-gray-600 mb-6">
-                Please select a child from the dropdown menu first.
+                {isChildLogin ? "Your child login is not linked to a Child Profile. Please contact your parent." : "Please select a child from the dropdown menu first."}
               </p>
               <div className="flex justify-end">
                 <UIButton onClick={() => setShowPopup(false)}>
