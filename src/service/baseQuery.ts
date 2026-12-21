@@ -6,6 +6,9 @@ const baseQuery = fetchBaseQuery({
   prepareHeaders: (headers) => {
     const token = localStorage.getItem("token");
     headers.set("Accept", "application/json");
+    const activeChildId = localStorage.getItem("activeChildId");
+    if (activeChildId) headers.set("x-exowa-active-child", activeChildId);
+    else headers.delete("x-exowa-active-child");
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }

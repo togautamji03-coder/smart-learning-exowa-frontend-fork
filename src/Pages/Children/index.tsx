@@ -6,6 +6,7 @@ import { useDispatch } from "react-redux";
 import {
   useGetChildrenListQuery,
   useGetUserListQuery,
+  useManageChildLoginMutation,
 } from "@/service/children";
 import { Plus } from "lucide-react";
 import UIButton from "@/UI/Elements/Button";
@@ -21,6 +22,7 @@ const Departments = () => {
   const dispatch = useDispatch();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [childId, setChildId] = useState("");
+  const [manageChildLogin] = useManageChildLoginMutation();
 
   const [updateTopicLimit] =
     useUpdateTopicLimitMutation();
@@ -125,6 +127,20 @@ const Departments = () => {
                 userRole === "admin" ? "deleteChildren" : undefined
               }
             />
+            {userRole === "parent" && (
+              <UIButton variant="sky" size="xs" className="ml-2 rounded-full" onClick={async () => {
+                const loginId = window.prompt("Child Login ID (4-40 characters):");
+                if (!loginId) return;
+                const password = window.prompt("Set initial password / new reset password (minimum 6 characters):");
+                if (!password) return;
+                try {
+                  await manageChildLogin({ id: row.original._id, loginId, password }).unwrap();
+                  SuccessToaster("Child login account saved successfully");
+                } catch (error: any) {
+                  window.alert(error?.data?.message || "Unable to save child login account");
+                }
+              }}>Manage Login</UIButton>
+            )}
             {userRole === "admin" && (
               <UIButton
                 variant="sky"

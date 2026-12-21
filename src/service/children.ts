@@ -5,6 +5,9 @@ import {
   API_GET_CHILDREN_LIST,
   API_GET_USER_LIST,
   API_UPDATE_CHILDREN_DETAIL,
+  API_CHILD_LOGIN_MANAGE,
+  API_PARENT_DASHBOARD,
+  API_CHILD_DASHBOARD,
 } from "@/config/url-constants";
 import baseQuery from "./baseQuery";
 import { createApi } from "@reduxjs/toolkit/query/react";
@@ -52,6 +55,11 @@ export const childrenSlice = createApi({
       }),
     }),
 
+    manageChildLogin: builder.mutation({
+      query: ({ id, ...body }) => ({ url: API_CHILD_LOGIN_MANAGE(id), method: "PUT", body }),
+    }),
+    getParentDashboard: builder.query({ query: () => ({ url: API_PARENT_DASHBOARD, method: "GET" }) }),
+    getChildDashboard: builder.query({ query: (id) => ({ url: API_CHILD_DASHBOARD(id), method: "GET" }) }),
     getUserList: builder.query({
       query: ({
         page = 1,
@@ -69,6 +77,9 @@ export const childrenSlice = createApi({
 
 export const {
   useGetUserListQuery,
+  useManageChildLoginMutation,
+  useGetParentDashboardQuery,
+  useGetChildDashboardQuery,
   useAddChildrenMutation,
   useGetSingleChildrenQuery,
   useGetChildrenListQuery,

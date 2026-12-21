@@ -52,6 +52,9 @@ export const API_GET_PAPER_LIST = (
 
 export const API_ADD_CHILDREN = "/api/children";
 export const API_GET_CHILDREN_LIST_CLASS = "api/children/classes/list";
+export const API_CHILD_LOGIN_MANAGE = (id) => `/api/children/${id}/login`;
+export const API_PARENT_DASHBOARD = "/api/children/dashboard/parent";
+export const API_CHILD_DASHBOARD = (id) => id ? `/api/children/dashboard/child/${id}` : "/api/children/dashboard/child";
 export const API_GET_CHILDREN_DETAIL = (id) => `/api/children/${id}`;
 export const API_UPDATE_CHILDREN_DETAIL = (id) => `/api/children/${id}`;
 export const API_DELETE_CHILDREN_DETAIL = (id) => `/api/children/${id}`;
