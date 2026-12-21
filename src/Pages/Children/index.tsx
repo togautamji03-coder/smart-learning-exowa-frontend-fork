@@ -22,6 +22,12 @@ const Departments = () => {
   const dispatch = useDispatch();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [childId, setChildId] = useState("");
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginChild, setLoginChild] = useState<any>(null);
+  const [loginId, setLoginId] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginActive, setLoginActive] = useState(true);
+  const [loginSaving, setLoginSaving] = useState(false);
   const [manageChildLogin] = useManageChildLoginMutation();
 
   const [updateTopicLimit] =
@@ -98,6 +104,24 @@ const Departments = () => {
       headerClass: "",
     },
     {
+      header: "Login Account",
+      accessor: "loginAccount",
+      cell: (info) => {
+        const account = info.getValue();
+        if (!account?.hasLogin) return <span className="text-amber-600 text-sm">Not created</span>;
+        return (
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-sm font-medium">{account.loginId}</span>
+            <UIBadge colorStyle={account.isActive ? "green" : "red"} size="small">
+              {account.isActive ? "Active" : "Disabled"}
+            </UIBadge>
+          </div>
+        );
+      },
+      cellClass: "",
+      headerClass: "",
+    },
+    {
       header: "actions",
       accessor: "available_actions",
       class: "flex justify-center",
@@ -128,18 +152,22 @@ const Departments = () => {
               }
             />
             {userRole === "parent" && (
-              <UIButton variant="sky" size="xs" className="ml-2 rounded-full" onClick={async () => {
-                const loginId = window.prompt("Child Login ID (4-40 characters):");
-                if (!loginId) return;
-                const password = window.prompt("Set initial password / new reset password (minimum 6 characters):");
-                if (!password) return;
-                try {
-                  await manageChildLogin({ id: row.original._id, loginId, password }).unwrap();
-                  SuccessToaster("Child login account saved successfully");
-                } catch (error: any) {
-                  window.alert(error?.data?.message || "Unable to save child login account");
-                }
-              }}>Manage Login</UIButton>
+              <UIButton
+                variant="sky"
+                size="xs"
+                className="ml-2 rounded-full"
+                onClick={() => {
+                  const child = row.original;
+                  setLoginChild(child);
+                  setChildId(child._id);
+                  setLoginId(child.loginAccount?.loginId || "");
+                  setLoginPassword("");
+                  setLoginActive(child.loginAccount?.hasLogin ? child.loginAccount.isActive : true);
+                  setIsLoginModalOpen(true);
+                }}
+              >
+                {row.original.loginAccount?.hasLogin ? "Manage Login" : "Create Login"}
+              </UIButton>
             )}
             {userRole === "admin" && (
               <UIButton
@@ -177,6 +205,36 @@ const Departments = () => {
     dispatch(setRefresh());
   };
 
+  const handleChildLoginSave = async () => {
+    const normalizedLoginId = loginId.trim().toLowerCase();
+    if (!/^[a-z0-9._-]{4,40}$/.test(normalizedLoginId)) {
+      window.alert("Login ID 4-40 characters ka hona chahiye. Letters, numbers, dot, underscore aur hyphen allowed hain.");
+      return;
+    }
+    if (!loginChild?.loginAccount?.hasLogin && loginPassword.length < 6) {
+      window.alert("New Child Login ke liye minimum 6 characters ka password set karein.");
+      return;
+    }
+    if (loginPassword && loginPassword.length < 6) {
+      window.alert("Password minimum 6 characters ka hona chahiye.");
+      return;
+    }
+    setLoginSaving(true);
+    try {
+      const payload: any = { id: childId, loginId: normalizedLoginId, isActive: loginActive };
+      if (loginPassword) payload.password = loginPassword;
+      await manageChildLogin(payload).unwrap();
+      SuccessToaster(loginChild?.loginAccount?.hasLogin ? "Child login account updated successfully" : "Child login account created successfully");
+      setIsLoginModalOpen(false);
+      setLoginPassword("");
+      dispatch(setRefresh());
+    } catch (error: any) {
+      window.alert(error?.data?.message || error?.data?.message || "Unable to save child login account");
+    } finally {
+      setLoginSaving(false);
+    }
+  };
+
   const modalFields = [
     {
       name: "topicLimit",
@@ -198,6 +256,64 @@ const Departments = () => {
           buttons={buttons}
         />
       </UILayout>
+      {isLoginModalOpen && loginChild && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl">
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">
+                {loginChild.loginAccount?.hasLogin ? "Manage Child Login" : "Create Child Login"}
+              </h2>
+              <button type="button" className="text-2xl leading-none text-gray-500 hover:text-gray-900" onClick={() => setIsLoginModalOpen(false)} aria-label="Close">×</button>
+            </div>
+            <p className="mb-5 text-sm text-gray-600">
+              Child: <strong>{loginChild.name}</strong> · Class {loginChild.grade}
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">Child Login ID</label>
+                <input
+                  value={loginId}
+                  onChange={(event) => setLoginId(event.target.value)}
+                  placeholder="e.g. rahul2026"
+                  autoComplete="off"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+                <p className="mt-1 text-xs text-gray-500">4–40 characters: letters, numbers, dot, underscore or hyphen. Must be unique.</p>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700">
+                  {loginChild.loginAccount?.hasLogin ? "New Password (optional)" : "Initial Password"}
+                </label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(event) => setLoginPassword(event.target.value)}
+                  placeholder={loginChild.loginAccount?.hasLogin ? "Leave blank to keep current password" : "Set at least 6 characters"}
+                  autoComplete="new-password"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  {loginChild.loginAccount?.hasLogin ? "Password is hidden. Enter a new one only when you want to reset it." : "Parent sets the initial password and shares it securely with the child."}
+                </p>
+              </div>
+
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={loginActive} onChange={(event) => setLoginActive(event.target.checked)} className="h-4 w-4" />
+                Allow this child to log in
+              </label>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <UIButton variant="outline" onClick={() => setIsLoginModalOpen(false)}>Cancel</UIButton>
+              <UIButton onClick={handleChildLoginSave} disabled={loginSaving}>
+                {loginSaving ? "Saving..." : loginChild.loginAccount?.hasLogin ? "Save Login Settings" : "Create Child Login"}
+              </UIButton>
+            </div>
+          </div>
+        </div>
+      )}
       <UIDialog
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
