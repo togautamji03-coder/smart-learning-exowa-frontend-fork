@@ -10,11 +10,15 @@ interface ResponsiveSidebarProps {}
 const ResponsiveSidebar: React.FC<ResponsiveSidebarProps> = () => {
   const lng = useSelector((state: any) => state.layout.language);
   const navigate = useNavigate();
+  const userRole = localStorage.getItem('role');
+  const visibleSidebarItems = sidebarItems.filter(
+    item => (!item.roles || item.roles.includes(userRole)) && (!item.excludeRoles || !item.excludeRoles.includes(userRole))
+  );
 
   return (
     <div className="block sm:hidden">
       <Menu right={lng !== 'en'} pageWrapId={'layout-container'}>
-        {sidebarItems.map(item => (
+        {visibleSidebarItems.map(item => (
           <div key={item.url}>
             <UIButton
               variant="ghost"

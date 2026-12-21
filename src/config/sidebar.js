@@ -30,6 +30,7 @@ export const sidebarItems = [
     slug: "Learning Cycle",
     url: "/learning-cycle",
     divider: true,
+    excludeRoles: ["child", "student"],
   },
   {
     name: "Children",
@@ -37,6 +38,7 @@ export const sidebarItems = [
     slug: "Children",
     url: "/children",
     divider: true,
+    excludeRoles: ["child", "student"],
   },
   {
     name: "Syllabus",

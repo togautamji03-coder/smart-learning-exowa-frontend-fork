@@ -3,9 +3,11 @@ import UILayout from "@/UI/Elements/Layout";
 import UIButton from "@/UI/Elements/Button";
 import { useGetParentDashboardQuery, useGetChildDashboardQuery } from "@/service/children";
 import { useState } from "react";
+import ChildLearningDashboard from "./ChildLearningDashboard";
 
 const Dashboard = () => {
   const role = localStorage.getItem("role");
+  if (role === "child" || role === "student") return <ChildLearningDashboard />;
   const [activeChild, setActiveChild] = useState<any>(null);
   const parentQuery = useGetParentDashboardQuery(undefined, { skip: role === "child" || role === "student" || !!activeChild });
   const childQuery = useGetChildDashboardQuery(activeChild?._id || undefined, { skip: !(role === "child" || role === "student" || activeChild) });
