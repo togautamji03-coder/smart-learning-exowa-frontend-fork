@@ -6,7 +6,7 @@ export const hierarchyApi = createApi({
   baseQuery,
   tagTypes: ["Hierarchy"],
   endpoints: (builder) => ({
-    registerTeacher: builder.mutation<any, { name: string; email: string; password: string; mobile?: string; bio?: string; grades?: string[] }>({
+    registerTeacher: builder.mutation<any, { name: string; email: string; password: string; mobile?: string; bio?: string; grades?: string[]; teachingCombinations?: { className: string; syllabus: string; subject: string; book: string }[] }>({
       query: (body) => ({ url: '/api/hierarchy/teachers/register', method: 'POST', body }),
     }),
     registerParent: builder.mutation<any, { name: string; email: string; password: string; mobile?: string }>({
@@ -44,6 +44,7 @@ export const hierarchyApi = createApi({
       query: () => ({ url: "/api/hierarchy/child/relationships", method: "GET" }),
       providesTags: ["Hierarchy"],
     }),
+    getTeacherProfile: builder.query<any, void>({ query: () => ({ url: "/api/hierarchy/teacher/profile", method: "GET" }), providesTags: ["Hierarchy"] }),
     getTeacherDashboard: builder.query<any, void>({
       query: () => ({ url: "/api/hierarchy/teacher/dashboard", method: "GET" }),
       providesTags: ["Hierarchy"],
@@ -63,4 +64,5 @@ export const {
   useRequestChildEnrollmentMutation,
   useGetChildRelationshipsQuery,
   useGetTeacherDashboardQuery,
+  useGetTeacherProfileQuery,
 } = hierarchyApi;

@@ -1,63 +1,41 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthWrapper from "./Wrapper";
 import { useRegisterParentMutation, useRegisterTeacherMutation } from "@/service/hierarchy";
+import { useGetSyllabusOptionsMutation } from "@/service/syllabus";
+import { dynamicSubjectOptions } from "@/Pages/Paper/config";
 
 type Props = { role: "teacher" | "parent" };
-
+type Combination = { className: string; syllabus: string; subject: string; book: string };
+const classOptions = ["6", "7", "8", "9", "10", "11", "12"];
+const subjectsByClass: Record<string, string[]> = {
+  "6": ["Mathematics", "Science", "Social Science"], "7": ["Mathematics", "Science", "Social Science"],
+  "8": ["Mathematics", "Science", "Political Science", "History", "Geography"],
+  "9": ["Mathematics", "Science", "Political Science", "History", "Geography", "Economics", "Information and Communication Technology"],
+  "10": ["Mathematics", "Science", "Political Science", "History", "Geography", "Economics", "English", "Hindi"],
+  "11": ["Physics", "Chemistry", "Mathematics", "Biology", "English", "Accountancy", "History", "Geography", "Economics", "Business Studies", "Computer Science"],
+  "12": ["Physics", "Chemistry", "Mathematics", "Biology", "English", "Accountancy", "History", "Geography", "Economics", "Business Studies", "Computer Science"],
+};
 export default function RoleRegistration({ role }: Props) {
   const isTeacher = role === "teacher";
   const [registerTeacher, teacherState] = useRegisterTeacherMutation();
   const [registerParent, parentState] = useRegisterParentMutation();
+  const [getSyllabusOptions] = useGetSyllabusOptionsMutation();
+  const [syllabusOptions, setSyllabusOptions] = useState<string[]>([]);
+  const [combination, setCombination] = useState<Combination>({ className: "", syllabus: "", subject: "", book: "" });
+  const [combinations, setCombinations] = useState<Combination[]>([]);
+  const [name, setName] = useState(""); const [email, setEmail] = useState(""); const [mobile, setMobile] = useState("");
+  const [password, setPassword] = useState(""); const [confirmPassword, setConfirmPassword] = useState(""); const [bio, setBio] = useState("");
+  const [error, setError] = useState(""); const [success, setSuccess] = useState(""); const navigate = useNavigate();
   const isLoading = isTeacher ? teacherState.isLoading : parentState.isLoading;
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [bio, setBio] = useState("");
-  const [grades, setGrades] = useState("6, 7, 8, 9, 10, 11, 12");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const navigate = useNavigate();
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); setError(""); setSuccess("");
-    if (password.length < 8) return setError("Password kam se kam 8 characters ka hona chahiye.");
-    if (password !== confirmPassword) return setError("Password aur confirm password match nahi kar rahe.");
-    try {
-      const payload = { name: name.trim(), email: email.trim().toLowerCase(), mobile: mobile.trim(), password };
-      const result = isTeacher
-        ? await registerTeacher({ ...payload, bio: bio.trim(), grades: grades.split(",").map(x => x.trim()).filter(Boolean) }).unwrap()
-        : await registerParent(payload).unwrap();
-      setSuccess(result?.message || "Registration successful.");
-      setTimeout(() => navigate("/auth/login"), 1800);
-    } catch (e: any) {
-      setError(e?.data?.message || "Registration nahi ho paya. Please dobara try karein.");
-    }
-  };
-
-  const fieldClass = "w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
-  const labelClass = "mb-1 block text-sm font-medium text-gray-700";
-
-  return (
-    <AuthWrapper title={isTeacher ? "Teacher Registration" : "Parent Registration"}>
-      <div className="mb-5 text-sm text-gray-600">
-        {isTeacher ? "Exowa par teacher account banayein. Admin approval ke baad aap sign in kar sakenge." : "Exowa par parent account banayein aur apne bachche ki learning journey manage karein."}
-      </div>
-      <form onSubmit={submit} className="space-y-4">
-        <div><label className={labelClass}>Full name *</label><input className={fieldClass} value={name} onChange={e => setName(e.target.value)} autoComplete="name" required maxLength={100} /></div>
-        <div><label className={labelClass}>Email address *</label><input className={fieldClass} type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></div>
-        <div><label className={labelClass}>Mobile number</label><input className={fieldClass} type="tel" value={mobile} onChange={e => setMobile(e.target.value)} autoComplete="tel" /></div>
-        {isTeacher && <><div><label className={labelClass}>Grades / Classes you teach</label><input className={fieldClass} value={grades} onChange={e => setGrades(e.target.value)} placeholder="6, 7, 8, 9, 10" /></div><div><label className={labelClass}>Short profile (optional)</label><textarea className={fieldClass} rows={3} value={bio} onChange={e => setBio(e.target.value)} /></div></>}
-        <div><label className={labelClass}>Password * (minimum 8 characters)</label><input className={fieldClass} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required /></div>
-        <div><label className={labelClass}>Confirm password *</label><input className={fieldClass} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" required /></div>
-        {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-        {success && <div role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success} Redirecting to sign in…</div>}
-        <button type="submit" disabled={isLoading} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">{isLoading ? "Submitting…" : isTeacher ? "Submit teacher registration" : "Create parent account"}</button>
-      </form>
-      <p className="mt-5 text-sm text-gray-600">Already have an account? <Link className="font-semibold text-blue-700" to="/auth/login">Sign in</Link></p>
-      <p className="mt-2 text-sm text-gray-600">{isTeacher ? "Are you a parent? " : "Are you a teacher? "}<Link className="font-semibold text-blue-700" to={isTeacher ? "/parent/register" : "/teacher/register"}>{isTeacher ? "Parent registration" : "Teacher registration"}</Link></p>
-    </AuthWrapper>
-  );
+  useEffect(() => { if (!isTeacher) return; getSyllabusOptions().unwrap().then((r: any) => { const rows = Array.isArray(r?.data) ? r.data : Array.isArray(r?.data?.data) ? r.data.data : []; setSyllabusOptions(rows.map((x: any) => String(x?.name?.en || x?.name || x?.title || x?.syllabus || "")).filter(Boolean)); }).catch(() => setSyllabusOptions(["CBSE", "NCERT", "State Board", "ICSE"])); }, [isTeacher, getSyllabusOptions]);
+  const bookOptions = useMemo(() => ((dynamicSubjectOptions as any)[combination.className] || []).map((x: any) => String(x.value)).filter((value: string) => value === combination.subject || value.startsWith(`${combination.subject} `)), [combination.className, combination.subject]);
+  const setPart = (key: keyof Combination, value: string) => setCombination(old => ({ ...old, [key]: value, ...(key === "className" ? { subject: "", book: "" } : {}), ...(key === "subject" ? { book: "" } : {}) }));
+  const addCombination = () => { setError(""); if (!Object.values(combination).every(Boolean)) return setError("Class, Syllabus, Subject aur Book select karein."); const key = Object.values(combination).join("|").toLowerCase(); if (combinations.some(x => Object.values(x).join("|").toLowerCase() === key)) return setError("Ye teaching combination pehle se add hai."); setCombinations(old => [...old, combination]); setCombination({ className: "", syllabus: "", subject: "", book: "" }); };
+  const submit = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); setError(""); setSuccess(""); if (password.length < 8) return setError("Password kam se kam 8 characters ka hona chahiye."); if (password !== confirmPassword) return setError("Password aur confirm password match nahi kar rahe."); if (isTeacher && !combinations.length) return setError("Kam se kam ek complete teaching combination add karein."); try { const payload = { name: name.trim(), email: email.trim().toLowerCase(), mobile: mobile.trim(), password }; const result = isTeacher ? await registerTeacher({ ...payload, bio: bio.trim(), grades: [...new Set(combinations.map(x => x.className))], teachingCombinations: combinations }).unwrap() : await registerParent(payload).unwrap(); setSuccess(result?.message || "Registration successful."); setTimeout(() => navigate("/auth/login"), 1800); } catch (e: any) { setError(e?.data?.message || "Registration nahi ho paya. Please dobara try karein."); } };
+  const fieldClass = "w-full rounded-lg border border-gray-300 px-3 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"; const labelClass = "mb-1 block text-sm font-medium text-gray-700";
+  return <AuthWrapper title={isTeacher ? "Teacher Registration" : "Parent Registration"}><div className="mb-5 text-sm text-gray-600">{isTeacher ? "Exowa par teacher account banayein. Admin approval ke baad aap sign in kar sakenge." : "Exowa par parent account banayein aur apne bachche ki learning journey manage karein."}</div><form onSubmit={submit} className="space-y-4">
+    <div><label className={labelClass}>Full name *</label><input className={fieldClass} value={name} onChange={e => setName(e.target.value)} required maxLength={100}/></div><div><label className={labelClass}>Email address *</label><input className={fieldClass} type="email" value={email} onChange={e => setEmail(e.target.value)} required/></div><div><label className={labelClass}>Mobile number</label><input className={fieldClass} type="tel" value={mobile} onChange={e => setMobile(e.target.value)}/></div>
+    {isTeacher && <><section className="rounded-xl border p-4 space-y-3"><h3 className="font-semibold text-slate-900">Teaching Combinations</h3><p className="text-xs text-slate-500">Har combination mein Class, Syllabus, Subject aur Book select karein. Multiple combinations add kar sakte hain.</p><div><label className={labelClass}>Class *</label><select className={fieldClass} value={combination.className} onChange={e => setPart("className", e.target.value)}><option value="">Select class</option>{classOptions.map(x => <option key={x} value={x}>Class {x}</option>)}</select></div><div><label className={labelClass}>Syllabus *</label><select className={fieldClass} value={combination.syllabus} onChange={e => setPart("syllabus", e.target.value)}><option value="">Select syllabus</option>{syllabusOptions.map(x => <option key={x} value={x}>{x}</option>)}</select></div><div><label className={labelClass}>Subject *</label><select className={fieldClass} value={combination.subject} onChange={e => setPart("subject", e.target.value)} disabled={!combination.className}><option value="">Select subject</option>{(subjectsByClass[combination.className] || []).map(x => <option key={x} value={x}>{x}</option>)}</select></div><div><label className={labelClass}>Book *</label><select className={fieldClass} value={combination.book} onChange={e => setPart("book", e.target.value)} disabled={!combination.subject}><option value="">Select book</option>{bookOptions.map(x => <option key={x} value={x}>{x}</option>)}</select></div><button type="button" onClick={addCombination} className="rounded-lg border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700">+ Add combination</button>{combinations.length > 0 && <div className="space-y-2"><p className="text-sm font-medium">Added combinations</p>{combinations.map((x, i) => <div key={`${x.className}-${x.subject}-${x.book}-${i}`} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm"><span>Class {x.className} · {x.syllabus} · {x.subject} · {x.book}</span><button type="button" onClick={() => setCombinations(old => old.filter((_, j) => j !== i))} className="text-red-600">Remove</button></div>)}</div>}</section><div><label className={labelClass}>Short profile (optional)</label><textarea className={fieldClass} rows={3} value={bio} onChange={e => setBio(e.target.value)}/></div></>}
+    <div><label className={labelClass}>Password * (minimum 8 characters)</label><input className={fieldClass} type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} required/></div><div><label className={labelClass}>Confirm password *</label><input className={fieldClass} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required/></div>{error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}{success && <div role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success} Redirecting to sign in…</div>}<button type="submit" disabled={isLoading} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-60">{isLoading ? "Submitting…" : isTeacher ? "Submit teacher registration" : "Create parent account"}</button></form><p className="mt-5 text-sm text-gray-600">Already have an account? <Link className="font-semibold text-blue-700" to="/auth/login">Sign in</Link></p><p className="mt-2 text-sm text-gray-600">{isTeacher ? "Are you a parent? " : "Are you a teacher? "}<Link className="font-semibold text-blue-700" to={isTeacher ? "/parent/register" : "/teacher/register"}>{isTeacher ? "Parent registration" : "Teacher registration"}</Link></p></AuthWrapper>;
 }

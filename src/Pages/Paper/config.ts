@@ -18,7 +18,7 @@ const classoptions = [
 ];
 
 // Define the dynamic subject options based on class
-const dynamicSubjectOptions = {
+export const dynamicSubjectOptions = {
   "6": [
     //{ value: "English", label: "English" },
     //{ value: "Hindi", label: "Hindi" },
