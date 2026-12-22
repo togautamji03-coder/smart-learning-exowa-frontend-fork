@@ -153,23 +153,37 @@ const PaperView = () => {
         setShowPopup(true);
         return;
       }
-      
+
+      // Learning Cycle papers are shared question sources. They must be opened
+      // through the child-scoped assessment flow so answers are saved in that
+      // child's LearningCycleAttempt, never on the shared Paper document.
+      const completionId = paperData?.learningCycleCompletionId?._id
+        || paperData?.learningCycleCompletionId
+        || paperData?.completion?._id
+        || paperData?.completionId;
+      if (paperData?.generationSource === "learning_cycle" || completionId) {
+        if (!completionId) {
+          ErrorToaster("This Learning Cycle paper is missing its assessment link. Please ask the teacher to reopen or regenerate the Learning Cycle.");
+          return;
+        }
+        navigate(`/learning-cycle/${completionId}/select-student`);
+        setShowGeneratedLink(false);
+        return;
+      }
+
       const newURL = `/student-answer/${id}`;
-      
-      // 1. Open the new tab instantly
       navigate(newURL);
-      
-      // 2. Then, fire off the API call in the background without waiting
       assignPaper({
         childId: selectedChild,
         paperId: id,
         url: newURL,
         isPractice: true,
       }).unwrap().then(() => {
-        // 3. Once the API call is done, refetch the details
         DetailRefetch();
+      }).catch((error: any) => {
+        ErrorToaster(error?.data?.message || "Unable to assign this paper for practice.");
       });
-      
+
       setShowGeneratedLink(false);
     };
 
