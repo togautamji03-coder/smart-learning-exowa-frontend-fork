@@ -25,6 +25,28 @@ const Answer = () => {
   const questions = singlePaper?.data?.questions ?? [];
   const parentId = singlePaper?.data?.author?._id;
 
+  // Shared Learning Cycle papers must never use the legacy /student-answer
+  // submission flow. Redirect older dashboard links to the child-scoped flow.
+  useEffect(() => {
+    if (paperLoading || !singlePaper?.data) return;
+    const paper: any = singlePaper.data;
+    const completionId =
+      paper.learningCycleCompletionId?._id || paper.learningCycleCompletionId ||
+      paper.completion?._id || paper.completionId;
+    const isLearningCycle = paper.generationSource === "learning_cycle" ||
+      paper.paperType === "LearningCycle" || Boolean(completionId);
+    if (isLearningCycle && completionId) {
+      navigate(`/learning-cycle/${completionId}/select-student`, { replace: true });
+    }
+  }, [paperLoading, singlePaper, navigate]);
+
+  const paperData: any = singlePaper?.data;
+  const isSharedLearningCycle = Boolean(
+    paperData?.learningCycleCompletionId || paperData?.completion?._id ||
+    paperData?.completionId || paperData?.generationSource === "learning_cycle" ||
+    paperData?.paperType === "LearningCycle"
+  );
+
   useEffect(() => {
     if (!paperLoading && questions.length > 0) {
       console.log("Total Questions:", questions.length);
@@ -152,6 +174,10 @@ const Answer = () => {
 
   if (paperLoading) {
     return <div>Loading...</div>;
+  }
+
+  if (isSharedLearningCycle) {
+    return <UILayout><div className="p-6 text-center"><p className="font-semibold">Opening your Learning Cycle assessment…</p><p className="mt-2 text-sm text-gray-500">Your answers will be saved to your own student attempt.</p></div></UILayout>;
   }
 
   return (
