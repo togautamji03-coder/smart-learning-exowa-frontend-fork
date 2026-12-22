@@ -8,6 +8,15 @@ export const sidebarItems = [
     slug: "Dashboard",
     url: "/",
     divider: true,
+    roles: ["admin", "teacher", "parent", "child", "student", "school"],
+  },
+  {
+    name: "Hierarchy",
+    icon: User,
+    slug: "Approvals & Connections",
+    url: "/hierarchy",
+    divider: true,
+    roles: ["admin", "teacher", "parent"],
   },
   {
     name: "Papers",
@@ -15,6 +24,7 @@ export const sidebarItems = [
     slug: "Papers",
     url: "/papers",
     divider: true,
+    roles: ["admin", "teacher", "parent", "child", "student"],
   },
   {
     name: "User",
@@ -30,7 +40,7 @@ export const sidebarItems = [
     slug: "Learning Cycle",
     url: "/learning-cycle",
     divider: true,
-    excludeRoles: ["child", "student"],
+    roles: ["admin", "teacher"],
   },
   {
     name: "Children",
@@ -38,7 +48,7 @@ export const sidebarItems = [
     slug: "Children",
     url: "/children",
     divider: true,
-    excludeRoles: ["child", "student"],
+    roles: ["admin", "parent"],
   },
   {
     name: "Syllabus",
@@ -62,5 +72,6 @@ export const sidebarItems = [
     slug: "Logout",
     url: "/logout",
     divider: true,
+    roles: ["admin", "teacher", "parent", "child", "student", "school"],
   },
 ];

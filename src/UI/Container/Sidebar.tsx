@@ -28,7 +28,7 @@ export function Sidebar({ children }) {
 
   const userRole = localStorage.getItem('role');
   const filteredSidebarItems = sidebarItems.filter(
-    (item) => (!item.roles || item.roles.includes(userRole)) && (!item.excludeRoles || !item.excludeRoles.includes(userRole))
+    (item) => !item.roles || item.roles.includes(userRole)
   );
 
   const commonStyles = {

@@ -21,7 +21,9 @@ const token = () => localStorage.getItem("token") || "";
 const LearningCycle = () => {
   const navigate = useNavigate();
   const { data: childrenResponse, isLoading: childrenLoading } = useGetChildrenListQuery({ page: 1, pageSize: 1000, search: "", filter: {}, sorting: {} });
-  const children: Child[] = Array.isArray(childrenResponse?.data) ? childrenResponse.data : [];
+  const role = localStorage.getItem("role") || "";
+  const [teacherStudents, setTeacherStudents] = useState<Child[]>([]);
+  const children: Child[] = role === "teacher" ? teacherStudents : (Array.isArray(childrenResponse?.data) ? childrenResponse.data : []);
   const { data: childrenListClass } = useGetChildrenListClassQuery({});
   const [records, setRecords] = useState<CycleRecord[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(true);
@@ -51,11 +53,23 @@ const LearningCycle = () => {
     finally { setLoadingRecords(false); }
   };
   useEffect(() => { loadRecords(); }, []);
+  useEffect(() => {
+    if (role !== "teacher") return;
+    (async () => {
+      try {
+        const response = await fetch(`${apiUrl}/api/learning-cycle/students`, { headers: { Authorization: `Bearer ${token()}` } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.message || "Unable to load assigned students");
+        setTeacherStudents(Array.isArray(payload?.data) ? payload.data : []);
+      } catch (error: any) { ErrorToaster(error.message || "Unable to load assigned students"); }
+    })();
+  }, [role]);
 
   const readyCount = useMemo(() => records.filter((r) => r.status === "Assessment Ready").length, [records]);
   const pendingCount = useMemo(() => records.filter((r) => r.status === "Generating" || r.status === "Generation Failed").length, [records]);
 
   const submit = async (formData: LearningCycleForm) => {
+    if (role !== "teacher") { ErrorToaster("Only teachers can create Learning Cycle entries."); return; }
     if (!formData.class || !formData.topics || !formData.syllabus || !formData.subject || !formData.chapter_from || !formData.language || !formData.no_of_question) {
       ErrorToaster("Please complete all required fields.");
       return;
@@ -100,7 +114,7 @@ const LearningCycle = () => {
   return <UILayout>
     <div className="mx-auto max-w-6xl p-4 md:p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl md:text-3xl font-bold text-slate-900">Smart Learning Cycle</h1><p className="mt-1 text-sm text-slate-600">Mark a chapter complete. Exowa will automatically prepare one initial assessment.</p></div>
+        <div><h1 className="text-2xl md:text-3xl font-bold text-slate-900">Smart Learning Cycle</h1><p className="mt-1 text-sm text-slate-600">{role === "teacher" ? "Create a teacher-owned Learning Cycle and assign its common assessment to your approved students." : "View Learning Cycle records and their assessment status."}</p></div>
         <button onClick={loadRecords} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw size={16}/> Refresh</button>
       </div>
 
@@ -112,7 +126,7 @@ const LearningCycle = () => {
 
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><Bell className="mr-2 inline" size={16}/>{notice}</div>}
 
-      <section className="rounded-xl border bg-white p-4 md:p-6 space-y-4">
+      {role === "teacher" && <section className="rounded-xl border bg-white p-4 md:p-6 space-y-4">
         <div className="flex items-center gap-2"><BookOpenCheck className="text-blue-700"/><h2 className="text-lg font-semibold">Mark Chapter as Completed</h2></div>
         <p className="text-sm text-slate-500">Completion means the chapter has been studied. It does not mean mastery has already been achieved.</p>
         <DynamicForm
@@ -120,10 +134,10 @@ const LearningCycle = () => {
           onSubmit={submit}
           useFormMethods={methods}
           showButton={false}
-          beforeButtonComponent={<div className="col-span-12 flex flex-wrap items-center justify-between gap-3 border-t px-4 pt-4"><p className="max-w-xl text-xs text-slate-500">One common paper is generated per grade, syllabus, subject and chapter. Each student attempts it independently from their parent-selected profile.</p><button type="submit" disabled={submitting || childrenLoading || children.length === 0} className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{submitting ? <><Loader2 className="mr-2 inline animate-spin" size={16}/>Generating…</> : "Complete Chapter & Generate Paper"}</button></div>}
+          beforeButtonComponent={<div className="col-span-12 flex flex-wrap items-center justify-between gap-3 border-t px-4 pt-4"><p className="max-w-xl text-xs text-slate-500">One common paper is generated per teacher, grade, syllabus, subject and chapter. Each assigned student has an independent attempt.</p><button type="submit" disabled={submitting || childrenLoading || children.length === 0} className="rounded-lg bg-blue-700 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{submitting ? <><Loader2 className="mr-2 inline animate-spin" size={16}/>Generating…</> : "Complete Chapter & Generate Paper"}</button></div>}
         />
-        {children.length === 0 && !childrenLoading && <p className="text-sm text-amber-700">No student/child record found. Add a child first from the Children section.</p>}
-      </section>
+        {children.length === 0 && !childrenLoading && <p className="text-sm text-amber-700">No approved student is assigned to your teacher account. Complete the teacher–student approval process first.</p>}
+      </section>}
 
       <section className="rounded-xl border bg-white p-4 md:p-6">
         <h2 className="mb-4 text-lg font-semibold">Learning Cycle History & Notifications</h2>

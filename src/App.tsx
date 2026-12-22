@@ -2,14 +2,11 @@ import "./App.css";
 import "./index.css";
 
 import { RouterProvider, createHashRouter } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
 
 import Layout from "./Pages/Layout";
 import Login from "./Pages/Auth/Login";
-import Logo from "./UI/Container/Logo";
 import ProtectedRoute from "./routes/protected";
 import Register from "./Pages/Auth/Register";
-import { RootState } from "./store";
 import Paper from "./Pages/Paper/index";
 import PaperView from "./Pages/Paper/view";
 import Children from "./Pages/Children";
@@ -18,9 +15,6 @@ import Syllabus from "./Pages/Syllabus";
 import Answer from "./Pages/Answer";
 import Users from "./Pages/User";
 import Dashboard from "./Pages/Dashboard";
-import { loadTokenFromStorage } from "./slice/authSlice";
-import { useEffect } from "react";
-import { useSelector } from "react-redux";
 
 import ResultView from "./Pages/Paper/AnswerView";
 import OtpExpire from "./Pages/Answer/expireOTP";
@@ -31,6 +25,8 @@ import LearningView from "./Pages/Paper/LearningView";
 import LearningCycle from "./Pages/LearningCycle";
 import SelectStudent from "./Pages/LearningCycle/SelectStudent";
 import LearningCycleAttempt from "./Pages/LearningCycle/Attempt";
+import HierarchyCenter from "./Pages/Hierarchy/Center";
+import InviteParent from "./Pages/Hierarchy/InviteParent";
 
 const router = createHashRouter([
   {
@@ -43,6 +39,14 @@ const router = createHashRouter([
           {
             path: "/",
             element: <Dashboard />,
+          },
+          {
+            path: "hierarchy",
+            element: <HierarchyCenter />,
+          },
+          {
+            path: "hierarchy/invite-parent",
+            element: <InviteParent />,
           },
           {
             path: "papers",
@@ -140,13 +144,7 @@ const router = createHashRouter([
 ]);
 
 export default function App() {
-  const { isAuthenticated } = useSelector(
-  (state: RootState) => state.auth
-);
-
-// Optional: you can keep the Logo if you later add an auth loading state.
-
-return <RouterProvider router={router} />;
+  return <RouterProvider router={router} />;
 }
 
 // Smart Learning Cycle page is available at src/Pages/LearningCycle/index.tsx; add it to the protected route table if not already mounted.
