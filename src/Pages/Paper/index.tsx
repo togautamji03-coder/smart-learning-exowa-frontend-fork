@@ -122,8 +122,12 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
 
   const total = wrongQuestionNumbers.length;
   const verified = Math.min(verifiedQuestions, total);
+  const isLearningCycle = paper?.generationSource === "learning_cycle";
+  const hasAttemptAnswers = Array.isArray(paper?.answers) && paper.answers.length > 0;
   const percentage = total === 0 ? 100 : Math.round((verified / total) * 100);
-  const statusText = total === 0 ? "No errors" : `${verified}/${total} Verified`;
+  const statusText = total === 0
+    ? (isLearningCycle && !hasAttemptAnswers ? "Assessment Ready" : "No errors")
+    : `${verified}/${total} Verified`;
 
   return (
     <span
@@ -134,7 +138,7 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
         background: `linear-gradient(to right, #16a34a 0%, #16a34a ${percentage}%, #ef4444 ${percentage}%, #ef4444 100%)`,
       }}
     >
-      {total === 0 ? "No errors" : statusText}
+      {statusText}
     </span>
   );
 };

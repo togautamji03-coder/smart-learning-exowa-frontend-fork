@@ -45,12 +45,15 @@ const PaperView = () => {
     DetailRefetch();
   }, [urlDate]);
 
-  const questions = singlePaper?.data?.questions ?? [];
-  const answers = singlePaper?.data?.answers ?? [];
-  const OTP = singlePaper?.data?.otp;
-  const QuestionURL = singlePaper?.data?.url;
-  const childName = singlePaper?.data?.children?.name || "";
-  const childGrade = singlePaper?.data?.children?.grade || "";
+  // API responses may be wrapped once or twice by the shared response helper.
+  // Normalize the payload so Learning Cycle questions are not silently hidden.
+  const paperData = singlePaper?.data?.data || singlePaper?.data || singlePaper || {};
+  const questions = Array.isArray(paperData?.questions) ? paperData.questions : [];
+  const answers = Array.isArray(paperData?.answers) ? paperData.answers : [];
+  const OTP = paperData?.otp;
+  const QuestionURL = paperData?.url;
+  const childName = paperData?.children?.name || "";
+  const childGrade = paperData?.children?.grade || "";
   const [copied, setCopied] = useState(false);
   const [showMessage, setShowMessage] = useState(false);
 
