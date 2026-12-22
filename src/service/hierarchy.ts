@@ -12,6 +12,18 @@ export const hierarchyApi = createApi({
     registerParent: builder.mutation<any, { name: string; email: string; password: string; mobile?: string }>({
       query: (body) => ({ url: '/api/hierarchy/parents/register', method: 'POST', body }),
     }),
+    getAdminTeachers: builder.query<any, { search?: string; status?: string }>({
+      query: (params) => ({ url: "/api/hierarchy/admin/teachers", method: "GET", params }),
+      providesTags: ["Hierarchy"],
+    }),
+    getAdminTeacher: builder.query<any, string>({
+      query: (teacherId) => ({ url: `/api/hierarchy/admin/teachers/${teacherId}`, method: "GET" }),
+      providesTags: ["Hierarchy"],
+    }),
+    updateAdminTeacher: builder.mutation<any, { teacherId: string; name: string; mobile?: string; bio?: string; isActive: boolean; teachingCombinations: { className: string; syllabus: string; subject: string; book: string; active?: boolean }[] }>({
+      query: ({ teacherId, ...body }) => ({ url: `/api/hierarchy/admin/teachers/${teacherId}`, method: "PATCH", body }),
+      invalidatesTags: ["Hierarchy"],
+    }),
     getAdminApprovals: builder.query<any, void>({
       query: () => ({ url: "/api/hierarchy/admin/approvals", method: "GET" }),
       providesTags: ["Hierarchy"],
@@ -56,6 +68,9 @@ export const {
   useRegisterTeacherMutation,
   useRegisterParentMutation,
   useGetAdminApprovalsQuery,
+  useGetAdminTeachersQuery,
+  useGetAdminTeacherQuery,
+  useUpdateAdminTeacherMutation,
   useDecideAdminApprovalMutation,
   useInviteParentMutation,
   useGetTeacherApprovalsQuery,
