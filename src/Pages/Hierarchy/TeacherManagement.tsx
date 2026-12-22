@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import UILayout from "@/UI/Elements/Layout";
 import { useGetAdminTeachersQuery, useUpdateAdminTeacherMutation } from "@/service/hierarchy";
 import { useGetSyllabusOptionsMutation } from "@/service/syllabus";
 import { dynamicSubjectOptions } from "@/Pages/Paper/config";
@@ -38,7 +37,7 @@ export default function TeacherManagement() {
   const save = async () => { if (!selected) return; setMessage(""); try { await update({ teacherId: selected._id, name, mobile, bio, isActive: active, teachingCombinations: combos }).unwrap(); setMessage("Teacher details saved successfully."); setSelected(null); } catch(e) { setMessage(err(e)); } };
   const addCombo = () => setCombos(v => [...v, { className: "", syllabus: "", subject: "", book: "", active: true }]);
   const changeCombo = (i: number, key: keyof Combo, value: any) => setCombos(v => v.map((x,j) => j === i ? {...x,[key]:value} : x));
-  return <UILayout><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
     <div><p className="text-sm text-slate-500"><Link to="/" className="text-blue-600">Dashboard</Link> / Admin / Teacher Management</p><h1 className="mt-2 text-2xl font-bold">Teacher Management</h1><p className="mt-1 text-sm text-slate-600">View and edit registered teacher profiles and academic combinations.</p></div>
     {message && <p role="status" className="rounded-lg border bg-blue-50 p-3 text-sm text-blue-800">{message}</p>}
     <section className="rounded-xl border bg-white p-4 shadow-sm"><div className="flex flex-col gap-3 md:flex-row"><input className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" placeholder="Search teacher name, email or mobile" value={search} onChange={e=>setSearch(e.target.value)}/><select className="rounded-lg border px-3 py-2 text-sm" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All teachers</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="pending">Pending approval</option></select></div>
@@ -74,5 +73,5 @@ export default function TeacherManagement() {
       </div><div className="mt-2 flex justify-between"><label className="text-xs"><input type="checkbox" checked={c.active !== false} onChange={e=>changeCombo(i,"active",e.target.checked)}/> Active combination</label><button onClick={()=>setCombos(v=>v.filter((_,j)=>j!==i))} className="text-xs text-red-600">Remove</button></div></div>)}</div></div>
       <div className="mt-5 flex justify-end gap-2"><button onClick={()=>setSelected(null)} className="rounded-md border px-4 py-2 text-sm">Cancel</button><button disabled={updateState.isLoading} onClick={save} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{updateState.isLoading ? "Saving…" : "Save changes"}</button></div>
     </section></div>}
-  </main></UILayout>;
+  </main>;
 }

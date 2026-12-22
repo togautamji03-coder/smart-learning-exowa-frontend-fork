@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import UILayout from "@/Pages/Layout";
 import { useGetAdminParentsQuery, useLazyGetAdminParentQuery, useUpdateAdminParentMutation } from "@/service/hierarchy";
 
 type Parent = { _id: string; name: string; email: string; mobile?: string; isActive: boolean; approvalStatus?: string; childCount?: number; teacherConnectionCount?: number; createdAt?: string };
@@ -19,7 +18,7 @@ export default function ParentManagement() {
     try { const response = await loadParent(p._id).unwrap(); setSelected(response?.data || p as Detail); } catch (e) { setSelected(p as Detail); setMessage(errorText(e)); }
   };
   const save = async () => { if (!selected) return; setMessage(""); try { await update({ parentId: selected._id, name, mobile, isActive: active }).unwrap(); setMessage("Parent profile saved successfully."); setSelected(null); } catch (e) { setMessage(errorText(e)); } };
-  return <UILayout><main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
+  return <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-7">
     <div><p className="text-sm text-slate-500"><Link to="/" className="text-blue-600">Dashboard</Link> / Admin / Parent Management</p><h1 className="mt-2 text-2xl font-bold">Parent Management</h1><p className="mt-1 text-sm text-slate-600">View parent accounts, linked children and teacher connection counts.</p></div>
     {message && <p role="status" className="rounded-lg border bg-blue-50 p-3 text-sm text-blue-800">{message}</p>}
     <section className="rounded-xl border bg-white p-4 shadow-sm"><div className="flex flex-col gap-3 md:flex-row"><input className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-sm" placeholder="Search parent name, email or mobile" value={search} onChange={e=>setSearch(e.target.value)}/><select className="rounded-lg border px-3 py-2 text-sm" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All parents</option><option value="active">Active</option><option value="inactive">Inactive / suspended</option><option value="pending">Pending approval</option></select></div>
@@ -29,5 +28,5 @@ export default function ParentManagement() {
       <div className="mt-5 grid gap-3 md:grid-cols-2"><div className="rounded-lg border p-3"><h3 className="font-semibold">Linked children</h3><p className="mt-1 text-xs text-slate-500">Read-only; academic history is preserved.</p>{parentDetailState.isFetching ? <p className="mt-2 text-sm">Loading…</p> : (selected.children || []).length ? <ul className="mt-2 space-y-2">{selected.children!.map(c=><li key={c._id} className="rounded bg-slate-50 p-2 text-sm"><b>{c.name}</b><span className="ml-2 text-slate-500">Class {c.grade} · Age {c.age}</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-500">No linked children found.</p>}</div><div className="rounded-lg border p-3"><h3 className="font-semibold">Teacher connections</h3>{(selected.teacherConnections || []).length ? <ul className="mt-2 space-y-2">{selected.teacherConnections!.map((r:any)=><li key={r._id} className="rounded bg-slate-50 p-2 text-sm">{r.teacher?.name || "Teacher"} <span className="text-slate-500">· {r.status}</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-500">No teacher connections found.</p>}</div></div>
       <div className="mt-5 flex justify-end gap-2"><button onClick={()=>setSelected(null)} className="rounded-md border px-4 py-2 text-sm">Cancel</button><button disabled={updateState.isLoading} onClick={save} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{updateState.isLoading?"Saving…":"Save changes"}</button></div>
     </section></div>}
-  </main></UILayout>;
+  </main>;
 }
