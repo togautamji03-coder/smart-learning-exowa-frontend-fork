@@ -14,7 +14,8 @@ import UIButton from "@/UI/Elements/Button";
 import { setRefresh } from "@/slice/layoutSlice";
 import { useDispatch } from "react-redux";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { fields, schema, getTopicsByGrade } from "./config"; 
+import { fields, schema, getTopicsByGrade } from "./config";
+import { useGetSyllabusOptionsMutation } from "@/service/syllabus"; 
 
 type PaperFormProps = {
   handleCancel: () => void;
@@ -25,6 +26,7 @@ type ChildrenFormValues = {
   name?: string;
   age?: string;
   grade?: string;
+  syllabus?: string;
   stream?: string;
   topics?: string[];
 };
@@ -32,6 +34,15 @@ type ChildrenFormValues = {
 const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
   const dispatch = useDispatch();
   const [topicLimit, setTopicLimit] = useState(1);
+  const [syllabusOptions, setSyllabusOptions] = useState<string[]>([]);
+  const [getSyllabusOptions] = useGetSyllabusOptionsMutation();
+
+  useEffect(() => {
+    getSyllabusOptions().unwrap().then((r: any) => {
+      const rows = Array.isArray(r?.data) ? r.data : Array.isArray(r?.data?.data) ? r.data.data : [];
+      setSyllabusOptions(rows.map((x: any) => String(x?.name?.en || x?.name || x?.title || x?.syllabus || "")).filter(Boolean));
+    }).catch(() => setSyllabusOptions(["CBSE", "NCERT", "State Board", "ICSE"]));
+  }, [getSyllabusOptions]);
 
   const { data: singleChildren } = useGetSingleChildrenQuery(sheet?.id, {
     skip: !sheet?.id,
@@ -53,7 +64,7 @@ const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
 
   useEffect(() => {
     if (singleChildren?.data) {
-      const { name, age, grade, stream, topics, topicLimit: limit } = singleChildren?.data;
+      const { name, age, grade, syllabus, stream, topics, topicLimit: limit } = singleChildren?.data;
       const resolvedLimit = Number.isFinite(Number(limit)) && Number(limit) > 0 ? Number(limit) : 1;
       setTopicLimit(resolvedLimit);
 
@@ -61,6 +72,7 @@ const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
         name,
         age,
         grade,
+        syllabus: syllabus || "",
         stream: stream || "",
         topics: Array.isArray(topics) ? topics.slice(0, resolvedLimit) : [],
       });
@@ -111,7 +123,9 @@ const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
         return true;
       })
       .map((field) =>
-        field.name === "topics"
+        field.name === "syllabus"
+          ? { ...field, options: syllabusOptions.map(x => ({ value: x, label: x })) }
+          : field.name === "topics"
           ? {
               ...field,
               options: dynamicOptions,
@@ -120,7 +134,7 @@ const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
             }
           : field
       );
-  }, [selectedGrade, selectedStream, handleTopicSelection, selectedTopics.length, topicLimit]);
+  }, [selectedGrade, selectedStream, handleTopicSelection, selectedTopics.length, topicLimit, syllabusOptions]);
 
   const onSubmit = async (formData: ChildrenFormValues) => {
     try {
