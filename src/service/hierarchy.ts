@@ -68,6 +68,10 @@ export const hierarchyApi = createApi({
       query: () => ({ url: "/api/hierarchy/child/relationships", method: "GET" }),
       providesTags: ["Hierarchy"],
     }),
+    getParentChildTeacherRelationships: builder.query<any, void>({
+      query: () => ({ url: "/api/hierarchy/parent/child-teacher-relationships", method: "GET" }),
+      providesTags: ["Hierarchy"],
+    }),
     getTeacherProfile: builder.query<any, void>({ query: () => ({ url: "/api/hierarchy/teacher/profile", method: "GET" }), providesTags: ["Hierarchy"] }),
     getTeacherDashboard: builder.query<any, void>({
       query: () => ({ url: "/api/hierarchy/teacher/dashboard", method: "GET" }),
@@ -94,6 +98,7 @@ export const {
   useGetRelationshipsQuery,
   useRequestChildEnrollmentMutation,
   useGetChildRelationshipsQuery,
+  useGetParentChildTeacherRelationshipsQuery,
   useGetTeacherDashboardQuery,
   useGetTeacherProfileQuery,
 } = hierarchyApi;

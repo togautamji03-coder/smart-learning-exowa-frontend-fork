@@ -4,7 +4,7 @@ import UILayout from "@/UI/Elements/Layout";
 import {
   useGetAdminApprovalsQuery, useDecideAdminApprovalMutation,
   useGetTeacherApprovalsQuery, useDecideTeacherApprovalMutation,
-  useGetRelationshipsQuery, useRequestChildEnrollmentMutation,
+  useGetRelationshipsQuery, useRequestChildEnrollmentMutation, useGetParentChildTeacherRelationshipsQuery,
 } from "@/service/hierarchy";
 import { useGetParentDashboardQuery } from "@/service/children";
 
@@ -18,6 +18,7 @@ export default function HierarchyCenter() {
   const admin = useGetAdminApprovalsQuery(undefined, { skip: role !== "admin" });
   const teacher = useGetTeacherApprovalsQuery(undefined, { skip: role !== "teacher" });
   const relations = useGetRelationshipsQuery(undefined, { skip: role !== "parent" && role !== "teacher" });
+  const childTeacherRelations = useGetParentChildTeacherRelationshipsQuery(undefined, { skip: role !== "parent" });
   const parent = useGetParentDashboardQuery(undefined, { skip: role !== "parent" });
   const [decideAdmin, adminState] = useDecideAdminApprovalMutation();
   const [decideTeacher, teacherState] = useDecideTeacherApprovalMutation();
@@ -64,6 +65,9 @@ export default function HierarchyCenter() {
 
     {role === "parent" && <>
       <Panel title="Connected teachers"><p className="mb-3 text-sm text-slate-600">Only approved teacher connections can receive a child enrollment request.</p>{relations.isLoading ? <p>Loading connections…</p> : relationItems.length === 0 ? <p className="text-sm text-slate-500">No teacher connections yet. A teacher must invite you before you can request a child association.</p> : <div className="space-y-2">{relationItems.map((r: any) => <div key={r._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{r.teacher?.name || "Teacher"}</p><p className="text-sm text-slate-500">{r.teacher?.email}</p></div><Status value={r.status}/></div>)}</div>}</Panel>
+      <Panel title="Teachers connected to your children">
+        {childTeacherRelations.isLoading ? <p>Loading child connections…</p> : childTeacherRelations.isError ? <p className="text-sm text-red-600">Unable to load child-teacher connections.</p> : !(childTeacherRelations.data?.data || []).length ? <p className="text-sm text-slate-500">No child-teacher connections found yet.</p> : <div className="space-y-2">{childTeacherRelations.data.data.map((r: any) => <div key={r._id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{r.teacher?.name || "Teacher"} <span className="font-normal text-slate-500">→ {r.child?.name || "Child"}</span></p><p className="text-sm text-slate-500">Class {r.child?.grade || r.grade || "—"} · {(r.matchedSubjects || []).join(", ") || "General"} · {r.connectionSource === "automatic" ? "Automatic match" : "Manual connection"}</p></div><Status value={r.status}/></div>)}</div>}
+      </Panel>
       <Panel title="Request a teacher for your child"><p className="mb-4 text-sm text-slate-600">Choose a child and an already-approved teacher connection. The teacher must approve the request.</p>{approvedTeachers.length === 0 ? <p className="text-sm text-slate-500">No approved teacher connection is available.</p> : <div className="space-y-3">{approvedTeachers.map((r: any) => <div key={r._id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium">{r.teacher?.name}</p><p className="text-xs text-slate-500">{r.teacher?.email}</p></div><div className="flex flex-wrap gap-2"><select className="rounded-md border px-3 py-2 text-sm" value={childByTeacher[r.teacher?._id] || ""} onChange={e => setChildByTeacher(v => ({ ...v, [r.teacher._id]: e.target.value }))}><option value="">Select child</option>{(parent.data?.data?.children || []).map((c: any) => <option key={c._id} value={c._id}>{c.name} — Class {c.grade}</option>)}</select><button disabled={enrollmentState.isLoading} onClick={() => submitEnrollment(r.teacher._id)} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Request association</button></div></div>)}</div>}</Panel>
     </>}
   </main></UILayout>;
