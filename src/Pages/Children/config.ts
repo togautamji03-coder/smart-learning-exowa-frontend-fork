@@ -129,15 +129,6 @@ export const fields = [
     fieldWrapperClassName: "col-span-6",
   },
   {
-    name: "syllabus",
-    label: "Syllabus",
-    placeholder: "Select Syllabus ...",
-    type: "select",
-    options: [],
-    wrapperClassName: "mb-6",
-    fieldWrapperClassName: "col-span-6",
-  },
-  {
     name: "stream",
     label: "Stream",
     placeholder: "Select Stream ...",
@@ -169,7 +160,6 @@ export const schema = yup.object().shape({
   name: yup.string().required("Name is required"),
   age: yup.number().typeError("Age must be a number").required("Age is required").positive().integer(),
   grade: yup.string().required("Grade is required"),
-  syllabus: yup.string().required("Syllabus is required for teacher matching"),
   stream: yup.string().when("grade", {
     is: (grade: string) => grade === "11" || grade === "12",
     then: (schema) => schema.required("Stream is required for 11th & 12th"),

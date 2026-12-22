@@ -23,11 +23,11 @@ const ProtectedRoute: React.FC = () => {
 
   const role = user?.role || localStorage.getItem("role") || "";
   const path = location.pathname;
-  const childOnlyBlocked = ["/children", "/learning-cycle", "/syllabus", "/subject", "/users", "/admin/teachers", "/admin/parents"].some((p) => path === p || path.startsWith(p + "/"));
+  const childOnlyBlocked = ["/children", "/learning-cycle", "/syllabus", "/subject", "/users"].some((p) => path === p || path.startsWith(p + "/"));
   if ((role === "child" || role === "student") && childOnlyBlocked) {
     return <Navigate to="/" replace />;
   }
-  if (role === "parent" && ["/learning-cycle", "/syllabus", "/subject", "/users", "/admin/teachers", "/admin/parents"].some((p) => path === p || path.startsWith(p + "/"))) {
+  if (role === "parent" && ["/learning-cycle", "/syllabus", "/subject", "/users"].some((p) => path === p || path.startsWith(p + "/"))) {
     return <Navigate to="/" replace />;
   }
   if (role === "child" || role === "student") {
@@ -35,7 +35,7 @@ const ProtectedRoute: React.FC = () => {
   }
   if (role === "admin" && path === "/hierarchy/invite-parent") return <Navigate to="/" replace />;
   if (role === "parent" && path === "/hierarchy/invite-parent") return <Navigate to="/hierarchy" replace />;
-  if (role === "teacher" && ["/children", "/users", "/syllabus", "/subject", "/admin/teachers", "/admin/parents"].some((p) => path === p || path.startsWith(p + "/"))) {
+  if (role === "teacher" && ["/children", "/users", "/syllabus", "/subject"].some((p) => path === p || path.startsWith(p + "/"))) {
     return <Navigate to="/" replace />;
   }
   return <Outlet />;

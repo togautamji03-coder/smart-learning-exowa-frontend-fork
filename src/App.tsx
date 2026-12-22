@@ -27,8 +27,6 @@ import SelectStudent from "./Pages/LearningCycle/SelectStudent";
 import LearningCycleAttempt from "./Pages/LearningCycle/Attempt";
 import HierarchyCenter from "./Pages/Hierarchy/Center";
 import InviteParent from "./Pages/Hierarchy/InviteParent";
-import TeacherManagement from "./Pages/Hierarchy/TeacherManagement";
-import ParentManagement from "./Pages/Hierarchy/ParentManagement";
 import RoleRegistration from "./Pages/Auth/RoleRegistration";
 
 const router = createHashRouter([
@@ -48,14 +46,6 @@ const router = createHashRouter([
           {
             path: "hierarchy",
             element: <HierarchyCenter />,
-          },
-          {
-            path: "admin/teachers",
-            element: <TeacherManagement />,
-          },
-          {
-            path: "admin/parents",
-            element: <ParentManagement />,
           },
           {
             path: "hierarchy/invite-parent",
