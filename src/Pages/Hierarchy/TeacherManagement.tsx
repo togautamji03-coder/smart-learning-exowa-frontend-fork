@@ -7,6 +7,16 @@ import { dynamicSubjectOptions } from "@/Pages/Paper/config";
 
 type Combo = { className: string; syllabus: string; subject: string; book: string; active?: boolean };
 type Teacher = any;
+const classOptions = ["6", "7", "8", "9", "10", "11", "12"];
+const subjectsByClass: Record<string, string[]> = {
+  "6": ["Mathematics", "Science", "Social Science"],
+  "7": ["Mathematics", "Science", "Social Science"],
+  "8": ["Mathematics", "Science", "Political Science", "History", "Geography"],
+  "9": ["Mathematics", "Science", "Political Science", "History", "Geography", "Economics", "Information and Communication Technology"],
+  "10": ["Mathematics", "Science", "Political Science", "History", "Geography", "Economics", "English", "Hindi"],
+  "11": ["Physics", "Chemistry", "Mathematics", "Biology", "English", "Accountancy", "History", "Geography", "Economics", "Business Studies", "Computer Science"],
+  "12": ["Physics", "Chemistry", "Mathematics", "Biology", "English", "Accountancy", "History", "Geography", "Economics", "Business Studies", "Computer Science"],
+};
 const err = (e: any) => e?.data?.message || e?.error || "Unable to complete this action.";
 export default function TeacherManagement() {
   const [search, setSearch] = useState(""); const [status, setStatus] = useState("all");
