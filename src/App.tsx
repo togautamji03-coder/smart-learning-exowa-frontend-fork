@@ -27,8 +27,11 @@ import SelectStudent from "./Pages/LearningCycle/SelectStudent";
 import LearningCycleAttempt from "./Pages/LearningCycle/Attempt";
 import HierarchyCenter from "./Pages/Hierarchy/Center";
 import InviteParent from "./Pages/Hierarchy/InviteParent";
+import RoleRegistration from "./Pages/Auth/RoleRegistration";
 
 const router = createHashRouter([
+  { path: "/teacher/register", element: <RoleRegistration role="teacher" /> },
+  { path: "/parent/register", element: <RoleRegistration role="parent" /> },
   {
     path: "/",
     element: <Layout />,

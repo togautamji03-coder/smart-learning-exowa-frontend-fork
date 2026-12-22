@@ -6,6 +6,12 @@ export const hierarchyApi = createApi({
   baseQuery,
   tagTypes: ["Hierarchy"],
   endpoints: (builder) => ({
+    registerTeacher: builder.mutation<any, { name: string; email: string; password: string; mobile?: string; bio?: string; grades?: string[] }>({
+      query: (body) => ({ url: '/api/hierarchy/teachers/register', method: 'POST', body }),
+    }),
+    registerParent: builder.mutation<any, { name: string; email: string; password: string; mobile?: string }>({
+      query: (body) => ({ url: '/api/hierarchy/parents/register', method: 'POST', body }),
+    }),
     getAdminApprovals: builder.query<any, void>({
       query: () => ({ url: "/api/hierarchy/admin/approvals", method: "GET" }),
       providesTags: ["Hierarchy"],
@@ -46,6 +52,8 @@ export const hierarchyApi = createApi({
 });
 
 export const {
+  useRegisterTeacherMutation,
+  useRegisterParentMutation,
   useGetAdminApprovalsQuery,
   useDecideAdminApprovalMutation,
   useInviteParentMutation,
