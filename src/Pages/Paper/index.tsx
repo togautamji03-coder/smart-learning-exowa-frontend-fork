@@ -388,12 +388,15 @@ const Papers = () => {
                 renderComponent: (onClick: any) => (
                   <>
                     <UIButton
-                      variant={!updatedRow.original?.otp ? "sky" : "white"}
+                      // Learning Cycle papers are shared question sources; their
+                      // OTP is not a lock on the teacher/parent R3 Learning view.
+                      // Keep the legacy OTP restriction for Manual papers only.
+                      variant={updatedRow.original?.generationSource === "learning_cycle" || !updatedRow.original?.otp ? "sky" : "white"}
                       size="xs"
                       className="ml-3 rounded-full"
                       onClick={onClick}
                       tooltipContent={"Learning"}
-                      disabled={updatedRow.original?.otp}
+                      disabled={updatedRow.original?.generationSource !== "learning_cycle" && Boolean(updatedRow.original?.otp)}
                     >
                       {/* <ScanEye width={20} /> */}
                       Learning
