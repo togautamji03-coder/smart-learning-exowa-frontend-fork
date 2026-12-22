@@ -42,6 +42,7 @@ interface Props {
     fetchingLearning:boolean;
 
     waitingForExplanation:boolean;
+    learningGenerationTimedOut?:boolean;
 
     learningData:any;
 
@@ -98,6 +99,7 @@ export default function LearningAccordion({
     fetchingLearning,
 
     waitingForExplanation,
+    learningGenerationTimedOut = false,
 
     learningData,
 
@@ -370,8 +372,14 @@ Learning Content
 <AccordionContent>
 
 
-{waitingForExplanation ||
-!learningData?.data ? (
+{learningGenerationTimedOut ? (
+<div className="my-4 rounded-md border border-amber-200 bg-amber-50 p-4">
+  <h3 className="font-semibold text-amber-900">Learning Content is taking longer than expected</h3>
+  <p className="mt-2 text-sm text-amber-800">
+    The explanation could not be loaded. Please close and reopen this question in a moment. If the problem continues, the server-side generation needs to be checked.
+  </p>
+</div>
+) : waitingForExplanation || !learningData?.data ? (
 
 <div className="py-10 text-center">
 
