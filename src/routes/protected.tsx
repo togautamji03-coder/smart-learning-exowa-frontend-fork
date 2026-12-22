@@ -23,7 +23,12 @@ const ProtectedRoute: React.FC = () => {
 
   const role = user?.role || localStorage.getItem("role") || "";
   const path = location.pathname;
-  const childOnlyBlocked = ["/children", "/learning-cycle", "/syllabus", "/subject", "/users", "/admin/teachers", "/admin/parents"].some((p) => path === p || path.startsWith(p + "/"));
+  // Child accounts cannot access Learning Cycle management, but they must be
+  // allowed to open the child-scoped assessment routes. The previous prefix
+  // check also blocked /learning-cycle/:id/select-student and /attempt/:childId,
+  // sending the learner back to Dashboard immediately after clicking Do Practice.
+  const isChildLearningCycleManagement = path === "/learning-cycle";
+  const childOnlyBlocked = ["/children", "/syllabus", "/subject", "/users", "/admin/teachers", "/admin/parents"].some((p) => path === p || path.startsWith(p + "/")) || isChildLearningCycleManagement;
   if ((role === "child" || role === "student") && childOnlyBlocked) {
     return <Navigate to="/" replace />;
   }

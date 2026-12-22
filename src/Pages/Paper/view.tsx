@@ -187,6 +187,8 @@ const PaperView = () => {
           ErrorToaster("This Learning Cycle paper is missing its assessment link. Please ask the teacher to reopen or regenerate the Learning Cycle.");
           return;
         }
+        // This route resolves the authenticated child's own profile internally.
+        // ProtectedRoute explicitly permits this assessment route for child users.
         navigate(`/learning-cycle/${completionId}/select-student`);
         setShowGeneratedLink(false);
         return;
