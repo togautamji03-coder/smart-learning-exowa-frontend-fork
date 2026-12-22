@@ -35,6 +35,14 @@ export const sidebarItems = [
     roles: ["admin"],
   },
   {
+    name: "Parent Management",
+    icon: User,
+    slug: "Parent Management",
+    url: "/admin/parents",
+    divider: true,
+    roles: ["admin"],
+  },
+  {
     name: "User",
     icon: User,
     slug: "user",
