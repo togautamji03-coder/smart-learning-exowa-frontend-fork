@@ -5,7 +5,7 @@ import {
   useAssignPaperMutation,
   useGenerateNewOTPMutation,
 } from "@/service/paper";
-import { useGetChildrenListQuery } from "@/service/children";
+import { useGetChildrenListQuery, useGetChildDashboardQuery } from "@/service/children";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { CheckCircleIcon, ClipboardPaste, XCircleIcon, BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -27,15 +27,32 @@ const PaperView = () => {
     { skip: !id }
   );
 
-  const loggedInRole = localStorage.getItem("role") || "";
   const storedUser = (() => {
     try { return JSON.parse(localStorage.getItem("user") || "null"); }
     catch { return null; }
   })();
+  // Child credentials are issued against a dedicated User(role=child) account.
+  // Resolve the role from every persisted auth source because older sessions may
+  // not have the full user object in localStorage.
+  const tokenRole = (() => {
+    try {
+      const token = localStorage.getItem("token") || "";
+      const payload = token.split(".")[1];
+      if (!payload) return "";
+      const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(normalized)).role || "";
+    } catch { return ""; }
+  })();
+  const loggedInRole = (localStorage.getItem("role") || storedUser?.role || tokenRole || "").toLowerCase();
   const isChildLogin = loggedInRole === "child" || loggedInRole === "student";
   const loggedInChild = storedUser?.childProfile;
-  const loggedInChildId = typeof loggedInChild === "string" ? loggedInChild : loggedInChild?._id;
-  const loggedInChildName = typeof loggedInChild === "object" ? loggedInChild?.name : storedUser?.name;
+  const localChildId = typeof loggedInChild === "string" ? loggedInChild : loggedInChild?._id;
+  const localChildName = typeof loggedInChild === "object" ? loggedInChild?.name : storedUser?.name;
+  // This endpoint derives the child ID from the authenticated token on the server.
+  // It is the source of truth; the learner never has to choose their own profile.
+  const { data: ownChildDashboard } = useGetChildDashboardQuery(undefined, { skip: !isChildLogin });
+  const loggedInChildId = localChildId || ownChildDashboard?.data?.child?._id || "";
+  const loggedInChildName = localChildName || ownChildDashboard?.data?.child?.name || storedUser?.name;
   const { data: children, refetch } = useGetChildrenListQuery({}, { skip: isChildLogin });
   useEffect(() => {
     if (!isChildLogin) refetch();
@@ -150,6 +167,10 @@ const PaperView = () => {
 
     const handlePractice = () => {
       if (!selectedChild) {
+        if (isChildLogin) {
+          ErrorToaster("Your student profile is still loading or is not linked to this login. Please refresh once or contact your parent.");
+          return;
+        }
         setShowPopup(true);
         return;
       }
