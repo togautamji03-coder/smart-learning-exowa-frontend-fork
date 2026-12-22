@@ -10,6 +10,7 @@ import UIButton from "@/UI/Elements/Button";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useLazyGetLearningVerificationQuery } from "@/service/learningVerification";
+import api from "@/service/api";
 
 
 
@@ -140,6 +141,47 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
     >
       {statusText}
     </span>
+  );
+};
+
+const LearningCycleLearningAction = ({ paper, onOpen }: { paper: any; onOpen: () => void }) => {
+  const [submitted, setSubmitted] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const completionId = paper?.learningCycleCompletionId?._id || paper?.learningCycleCompletionId || paper?.completionId;
+  const childId = paper?.children?._id || paper?.children;
+  const role = (localStorage.getItem("role") || JSON.parse(localStorage.getItem("user") || "{}")?.role || "").toLowerCase();
+
+  useEffect(() => {
+    let active = true;
+    const checkAttempt = async () => {
+      if (!completionId) { if (active) { setSubmitted(false); setChecking(false); } return; }
+      try {
+        const response = await api.get(`/learning-cycle/${completionId}/assessment`, {
+          params: childId && !["child", "student"].includes(role) ? { childId } : undefined,
+        });
+        const status = response?.data?.data?.attempt?.status;
+        if (active) setSubmitted(["Submitted", "Evaluated"].includes(String(status)));
+      } catch {
+        if (active) setSubmitted(false);
+      } finally {
+        if (active) setChecking(false);
+      }
+    };
+    checkAttempt();
+    return () => { active = false; };
+  }, [completionId, childId, role]);
+
+  return (
+    <UIButton
+      variant={submitted ? "sky" : "white"}
+      size="xs"
+      className="ml-3 rounded-full"
+      onClick={onOpen}
+      tooltipContent={submitted ? "Learning" : "Submit the assessment to unlock Learning"}
+      disabled={checking || !submitted}
+    >
+      Learning
+    </UIButton>
   );
 };
 
@@ -387,24 +429,29 @@ const Papers = () => {
               {
                 renderComponent: (onClick: any) => (
                   <>
-                    <UIButton
-                      // Learning Cycle papers are shared question sources; their
-                      // OTP is not a lock on the teacher/parent R3 Learning view.
-                      // Keep the legacy OTP restriction for Manual papers only.
-                      variant={updatedRow.original?.generationSource === "learning_cycle" || !updatedRow.original?.otp ? "sky" : "white"}
-                      size="xs"
-                      className="ml-3 rounded-full"
-                      onClick={onClick}
-                      tooltipContent={"Learning"}
-                      disabled={updatedRow.original?.generationSource !== "learning_cycle" && Boolean(updatedRow.original?.otp)}
-                    >
-                      {/* <ScanEye width={20} /> */}
-                      Learning
-                    </UIButton>
+                    {updatedRow.original?.generationSource === "learning_cycle" ? (
+                      <LearningCycleLearningAction paper={updatedRow.original} onOpen={onClick} />
+                    ) : (
+                      <UIButton
+                        variant={!updatedRow.original?.otp ? "sky" : "white"}
+                        size="xs"
+                        className="ml-3 rounded-full"
+                        onClick={onClick}
+                        tooltipContent={"Learning"}
+                        disabled={Boolean(updatedRow.original?.otp)}
+                      >
+                        Learning
+                      </UIButton>
+                    )}
                   </>
                 ),
                 onClick: () => {
-                  navigate(`/papers/learning/${row.original._id}`);
+                  const childId = row.original?.children?._id || row.original?.children;
+                  const role = (localStorage.getItem("role") || "").toLowerCase();
+                  const childQuery = childId && !["child", "student"].includes(role)
+                    ? `?childId=${encodeURIComponent(String(childId))}`
+                    : "";
+                  navigate(`/papers/learning/${row.original._id}${childQuery}`);
                 },
               },
             ]}

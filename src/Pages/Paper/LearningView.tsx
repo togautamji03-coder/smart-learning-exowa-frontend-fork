@@ -264,6 +264,53 @@ const { data: singlePaper, refetch: DetailRefetch } =
     skip: !id,
   });
 
+// Learning Cycle papers keep the shared Paper document answer-free. Load the
+// authenticated learner's own attempt and merge it into this same review UI.
+const [learningCycleReview, setLearningCycleReview] = useState<any>(null);
+const [learningCycleReviewLoading, setLearningCycleReviewLoading] = useState(false);
+const [learningCycleReviewError, setLearningCycleReviewError] = useState("");
+const paperData: any = singlePaper?.data;
+const completionId =
+  paperData?.learningCycleCompletionId?._id ||
+  paperData?.learningCycleCompletionId ||
+  paperData?.completion?._id ||
+  paperData?.completionId;
+const isLearningCyclePaper = Boolean(
+  paperData?.generationSource === "learning_cycle" ||
+  paperData?.paperType === "LearningCycle" ||
+  completionId
+);
+
+useEffect(() => {
+  let active = true;
+  const loadLearningCycleReview = async () => {
+    if (!isLearningCyclePaper || !completionId) {
+      setLearningCycleReview(null);
+      setLearningCycleReviewError("");
+      return;
+    }
+    setLearningCycleReviewLoading(true);
+    setLearningCycleReviewError("");
+    try {
+      const response = await api.get(`/learning-cycle/${completionId}/assessment`, {
+        params: selectedChildId ? { childId: selectedChildId } : undefined,
+      });
+      if (active) setLearningCycleReview(response?.data?.data || null);
+    } catch (error: any) {
+      if (active) {
+        setLearningCycleReview(null);
+        setLearningCycleReviewError(
+          error?.response?.data?.message || "Unable to load this student's submitted assessment."
+        );
+      }
+    } finally {
+      if (active) setLearningCycleReviewLoading(false);
+    }
+  };
+  loadLearningCycleReview();
+  return () => { active = false; };
+}, [isLearningCyclePaper, completionId, selectedChildId]);
+
 const {
     data: allLearningResources,
     refetch: refetchAllLearningResources,
@@ -405,8 +452,14 @@ const {
 
 }, [learningData]);
 
-  const questions = singlePaper?.data?.questions ?? [];
-  const answers = singlePaper?.data?.answers ?? [];
+  const questions = (isLearningCyclePaper
+    ? learningCycleReview?.paper?.questions
+    : paperData?.questions) ?? [];
+  const attemptStatus = learningCycleReview?.attempt?.status;
+  const isLearningCycleSubmitted = ["Submitted", "Evaluated"].includes(String(attemptStatus));
+  const answers = (isLearningCyclePaper
+    ? (isLearningCycleSubmitted ? learningCycleReview?.attempt?.answers : [])
+    : paperData?.answers) ?? [];
 
   // Filter only wrong answers
   const wrongAnswers = answers.filter((answer) => {
@@ -1186,7 +1239,15 @@ if (SHOW_VIDEO && videos.length > 0) {
     <div className="px-4 md:px-12 py-4">
       <div className="w-full">
         <div className="border border-dark p-4 md:p-6 rounded-lg shadow">
-          {renderQuestions()}
+          {isLearningCyclePaper && learningCycleReviewLoading ? (
+            <p className="p-4 text-center text-slate-600">Loading your submitted assessment…</p>
+          ) : isLearningCyclePaper && learningCycleReviewError ? (
+            <p className="p-4 text-center text-red-600">{learningCycleReviewError}</p>
+          ) : isLearningCyclePaper && !isLearningCycleSubmitted ? (
+            <p className="p-4 text-center text-amber-700">Learning and R3 review will be available after this student submits the assessment.</p>
+          ) : (
+            renderQuestions()
+          )}
         </div>
       </div>
     </div>
