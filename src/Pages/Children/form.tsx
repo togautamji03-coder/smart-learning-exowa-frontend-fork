@@ -152,6 +152,9 @@ const PapersForm: React.FC<PaperFormProps> = ({ handleCancel, sheet }) => {
     <div>
       <SheetHeader title={sheet?.id ? "Edit children" : "Add New children"} />
       <div className="layout-container h-[75vh] overflow-auto">
+        <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          <strong>Teacher connection:</strong> Exowa automatically matches this child with eligible teachers using Class and Subject only. Syllabus, Book and Chapter are not used for connection matching.
+        </div>
         <div className="mt-6">
           <DynamicForm
             fields={childFormFields}
