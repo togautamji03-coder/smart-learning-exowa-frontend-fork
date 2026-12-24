@@ -204,7 +204,25 @@ const Papers = () => {
       header: "Children",
       class: "",
       accessor: "children",
-      cell: (info) => <span>{info.getValue()?.name || '-'}</span>,
+      cell: (info) => {
+        const paper = info.row.original as any;
+        const paperChildName = info.getValue()?.name;
+        if (paperChildName) return <span>{paperChildName}</span>;
+
+        // Learning Cycle papers are shared; the learner is identified by the
+        // child populated on each authorized LearningCycleAttempt.
+        if (paper?.generationSource === "learning_cycle" || paper?.learningCycleCompletionId) {
+          const attempts = Array.isArray(paper?.learningCycleAttempts) ? paper.learningCycleAttempts : [];
+          const childNames = Array.from(new Set(
+            attempts
+              .map((attempt: any) => attempt?.child?.name)
+              .filter((name: any) => typeof name === "string" && name.trim())
+          ));
+          return <span>{childNames.length ? childNames.join(", ") : "-"}</span>;
+        }
+
+        return <span>-</span>;
+      },
       cellClass: "text-black ",
       headerClass: "",
     },
