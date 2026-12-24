@@ -143,22 +143,26 @@ const PaperView = () => {
 
   const percentage = Math.max(0, (obtainedMarks / totalMarks) * 100).toFixed(2);
 
-  const renderQuestions = () => {
-    const [selectedChild, setSelectedChild] = useState(isChildLogin ? (loggedInChildId || "") : "");
-    const [generatedLink, setGeneratedLink] = useState("");
-    const [selectedOption, setSelectedOption] = useState("");
-    const [childOptions, setChildOptions] = useState([]);
-    const [showPopup, setShowPopup] = useState(false);
-    const [showGeneratedLink, setShowGeneratedLink] = useState(false);
+  // Hooks must remain at the top level of PaperView. Previously these hooks
+  // lived inside renderQuestions(), which is conditionally invoked while the
+  // Learning Cycle assessment loads and caused React error #300.
+  const [selectedChild, setSelectedChild] = useState(isChildLogin ? (loggedInChildId || "") : "");
+  const [generatedLink, setGeneratedLink] = useState("");
+  const [selectedOption, setSelectedOption] = useState("");
+  const [childOptions, setChildOptions] = useState<any[]>([]);
+  const [showPopup, setShowPopup] = useState(false);
+  const [showGeneratedLink, setShowGeneratedLink] = useState(false);
 
-    useEffect(() => {
-      if (isChildLogin) { setSelectedChild(loggedInChildId || ""); return; }
-      const options = children?.data?.map((child) => ({
-        label: child.name,
-        value: child._id,
-      }));
-      setChildOptions(options);
-    }, [children?.data, isChildLogin, loggedInChildId]);
+  useEffect(() => {
+    if (isChildLogin) { setSelectedChild(loggedInChildId || ""); return; }
+    const options = children?.data?.map((child) => ({
+      label: child.name,
+      value: child._id,
+    })) || [];
+    setChildOptions(options);
+  }, [children?.data, isChildLogin, loggedInChildId]);
+
+  const renderQuestions = () => {
 
     const handleCopyOtp = () => {
       if (OTP) {
