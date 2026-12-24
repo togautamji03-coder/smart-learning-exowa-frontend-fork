@@ -138,7 +138,6 @@ const [r3Open, setR3Open] = useState(false);
 const [r3Data, setR3Data] = useState<any>(null);
 const [r3Error, setR3Error] = useState("");
 const [generateR3, { isLoading: r3Loading }] = useGenerateR3FactorMutation();
-const [loadSavedR3] = useGenerateR3FactorMutation();
 
 // Only the original/front-line Primary Factors determine the Learning Page button.
 const isFrontlineFactorVerified = (factor: any): boolean => {
@@ -156,28 +155,9 @@ const r3Verified = (() => {
     return frontline.length > 0 && frontline.every(isFrontlineFactorVerified);
 })();
 
-// Load saved R3 progress when the Learning Page/question opens, rather than
-// waiting for the learner to open and close the R3 dashboard.
-useEffect(() => {
-    const currentPaperId = String(paperId || "").trim();
-    const currentQuestionNumber = Number(question?.questionNumber);
-    if (!currentPaperId || !Number.isInteger(currentQuestionNumber) || currentQuestionNumber < 1) {
-        setR3Data(null);
-        return;
-    }
-    let cancelled = false;
-    loadSavedR3({
-        paperId: currentPaperId,
-        questionId: String(currentQuestionNumber),
-        questionNumber: currentQuestionNumber,
-    }).unwrap().then((response: any) => {
-        if (!cancelled) setR3Data(response?.data || response);
-    }).catch((err: any) => {
-        // Keep the Learning Page usable if no R3 structure exists yet.
-        console.debug("Saved R3 status is not available yet:", err);
-    });
-    return () => { cancelled = true; };
-}, [paperId, question?.questionNumber, loadSavedR3]);
+// IMPORTANT: Do not call /api/r3/generate while the Learning page opens.
+// The R3 structure must be generated only after the learner explicitly clicks
+// the R3 Factor button (which is revealed after two failed understanding checks).
 
 // Trigger generation directly from the student's button click. This avoids
 // relying on a dialog lifecycle effect to start the API request.
