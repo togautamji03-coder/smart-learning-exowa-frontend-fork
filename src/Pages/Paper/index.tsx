@@ -10,76 +10,38 @@ import UIButton from "@/UI/Elements/Button";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useLazyGetLearningVerificationQuery } from "@/service/learningVerification";
-import api from "@/service/api";
 
 
+
+const getLearningCycleAttempt = (paper: any) => {
+  const attempts = Array.isArray(paper?.learningCycleAttempts) ? paper.learningCycleAttempts : [];
+  const paperChildId = paper?.children?._id || paper?.children;
+  if (paperChildId) {
+    const matching = attempts.find((attempt: any) => String(attempt?.child?._id || attempt?.child) === String(paperChildId));
+    if (matching) return matching;
+  }
+  // A parent may have more than one assigned child for a shared Learning Cycle
+  // paper. Prefer a submitted attempt so the status/action reflects completed work.
+  return attempts.find((attempt: any) => ["Submitted", "Evaluated"].includes(String(attempt?.status))) || attempts[0] || null;
+};
 
 /**
- * Shows R3 learning-verification progress for the questions the student
- * answered incorrectly. Correct and skipped questions are excluded.
+ * Shows R3 learning-verification progress for incorrectly answered questions.
+ * Learning Cycle answers are supplied by the existing Paper List API response.
  */
 const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
   const [getVerificationStatus] = useLazyGetLearningVerificationQuery();
   const isLearningCycle = paper?.generationSource === "learning_cycle";
-  const completionId =
-    paper?.learningCycleCompletionId?._id ||
-    paper?.learningCycleCompletionId ||
-    paper?.completionId;
-  const childId = paper?.children?._id || paper?.children;
-  const role = (
-    localStorage.getItem("role") ||
-    JSON.parse(localStorage.getItem("user") || "{}")?.role ||
-    ""
-  ).toLowerCase();
-
-  // Manual papers already carry answers on the Paper document. Learning Cycle
-  // papers deliberately keep the shared Paper answer-free, so load the learner's
-  // submitted attempt and normalize it into the same {questions, answers} shape.
-  const [attemptData, setAttemptData] = useState<any>(null);
-  const [attemptLoading, setAttemptLoading] = useState(isLearningCycle);
-
-  useEffect(() => {
-    let active = true;
-    const loadAttempt = async () => {
-      if (!isLearningCycle) {
-        setAttemptData(null);
-        setAttemptLoading(false);
-        return;
-      }
-      if (!completionId) {
-        setAttemptData(null);
-        setAttemptLoading(false);
-        return;
-      }
-      setAttemptLoading(true);
-      try {
-        const response = await api.get(`/learning-cycle/${completionId}/assessment`, {
-          params: childId && !["child", "student"].includes(role) ? { childId } : undefined,
-        });
-        if (active) setAttemptData(response?.data?.data || null);
-      } catch (error) {
-        if (active) setAttemptData(null);
-      } finally {
-        if (active) setAttemptLoading(false);
-      }
-    };
-    loadAttempt();
-    return () => { active = false; };
-  }, [isLearningCycle, completionId, childId, role]);
-
+  const attempt = isLearningCycle ? getLearningCycleAttempt(paper) : null;
+  const attemptSubmitted = ["Submitted", "Evaluated"].includes(String(attempt?.status || ""));
+  const attemptChildId = attempt?.child?._id || attempt?.child;
   const questions = isLearningCycle
-    ? (attemptData?.paper?.questions || paper?.questions || [])
+    ? (paper?.questions || [])
     : (Array.isArray(paper?.questions) ? paper.questions : []);
-  const attemptStatus = String(attemptData?.attempt?.status || "");
-  const attemptSubmitted = ["Submitted", "Evaluated"].includes(attemptStatus);
   const answers = isLearningCycle
-    ? (attemptSubmitted && Array.isArray(attemptData?.attempt?.answers)
-        ? attemptData.attempt.answers
-        : [])
+    ? (attemptSubmitted && Array.isArray(attempt?.answers) ? attempt.answers : [])
     : (Array.isArray(paper?.answers) ? paper.answers : []);
 
-  // SAME manual-paper calculation: compare saved answer option with the
-  // correct answer on the question, excluding skipped ("E") answers.
   const wrongQuestionNumbers = useMemo(() => {
     const wrong = answers.filter((answer: any) => {
       if (!answer || answer.option === "E" || answer.option === "") return false;
@@ -91,7 +53,7 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
     return [...new Set(wrong.map((answer: any) => Number(answer.questionNumber)))];
   }, [questions, answers]);
 
-  const cacheKey = `exowa:r3-progress:${paper?._id || "unknown"}${isLearningCycle ? `:${childId || "learner"}` : ""}`;
+  const cacheKey = `exowa:r3-progress:${paper?._id || "unknown"}${isLearningCycle ? `:${attemptChildId || "learner"}` : ""}`;
   const readCachedProgress = () => {
     try {
       const saved = localStorage.getItem(cacheKey);
@@ -112,7 +74,7 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
   useEffect(() => {
     let cancelled = false;
     const loadProgress = async () => {
-      if (isLearningCycle && (attemptLoading || !attemptSubmitted)) {
+      if (isLearningCycle && !attemptSubmitted) {
         setVerifiedQuestions(0);
         setChecking(false);
         return;
@@ -122,13 +84,9 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
         setChecking(false);
         return;
       }
-
-      // Keep the same cached-progress-first behaviour as Manual papers.
       try {
         const saved = localStorage.getItem(cacheKey);
-        const cachedNumbers = saved
-          ? JSON.parse(saved)?.verifiedQuestionNumbers
-          : [];
+        const cachedNumbers = saved ? JSON.parse(saved)?.verifiedQuestionNumbers : [];
         const cachedCount = Array.isArray(cachedNumbers)
           ? cachedNumbers.map(Number).filter((number: number) => wrongQuestionNumbers.includes(number)).length
           : 0;
@@ -136,7 +94,6 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
       } catch {
         setVerifiedQuestions(0);
       }
-
       setChecking(true);
       const results = await Promise.allSettled(
         wrongQuestionNumbers.map((questionNumber) =>
@@ -144,7 +101,6 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
         )
       );
       if (cancelled) return;
-
       const verifiedNumbers = results.flatMap((result, index) => {
         if (result.status !== "fulfilled") return [];
         const response: any = result.value;
@@ -152,86 +108,35 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
           ? [wrongQuestionNumbers[index]]
           : [];
       });
-
-      // Do not overwrite cached progress if any status request failed.
       if (results.every((result) => result.status === "fulfilled")) {
         setVerifiedQuestions(verifiedNumbers.length);
         try {
-          localStorage.setItem(
-            cacheKey,
-            JSON.stringify({ verifiedQuestionNumbers: verifiedNumbers, updatedAt: Date.now() })
-          );
-        } catch {
-          // Continue rendering the live result if browser storage is unavailable.
-        }
+          localStorage.setItem(cacheKey, JSON.stringify({ verifiedQuestionNumbers: verifiedNumbers, updatedAt: Date.now() }));
+        } catch { /* Keep the live result if browser storage is unavailable. */ }
       }
       setChecking(false);
     };
     loadProgress();
     return () => { cancelled = true; };
-  }, [
-    paper?._id,
-    wrongQuestionNumbers,
-    getVerificationStatus,
-    isLearningCycle,
-    attemptLoading,
-    attemptSubmitted,
-    cacheKey,
-  ]);
+  }, [paper?._id, wrongQuestionNumbers, getVerificationStatus, isLearningCycle, attemptSubmitted, cacheKey]);
 
-  if (isLearningCycle && attemptLoading) {
-    return <span className="inline-flex min-w-[92px] justify-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">Loading...</span>;
-  }
   if (isLearningCycle && !attemptSubmitted) {
     return <span className="inline-flex min-w-[92px] justify-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">Assessment Ready</span>;
   }
-
   const total = wrongQuestionNumbers.length;
   const verified = Math.min(verifiedQuestions, total);
   const percentage = total === 0 ? 100 : Math.round((verified / total) * 100);
   const statusText = total === 0 ? "No errors" : `${verified}/${total} Verified`;
-
   return (
-    <span
-      title={`${verified} of ${total} incorrectly answered questions verified${checking ? " · Refreshing" : ""}`}
-      aria-label={`${percentage}% R3 verification progress: ${statusText}`}
-      className="inline-flex min-w-[92px] justify-center rounded px-2 py-1 text-xs font-semibold text-white shadow-sm transition-colors"
-      style={{
-        background: `linear-gradient(to right, #16a34a 0%, #16a34a ${percentage}%, #ef4444 ${percentage}%, #ef4444 100%)`,
-      }}
-    >
+    <span title={`${verified} of ${total} incorrectly answered questions verified${checking ? " · Refreshing" : ""}`} aria-label={`${percentage}% R3 verification progress: ${statusText}`} className="inline-flex min-w-[92px] justify-center rounded px-2 py-1 text-xs font-semibold text-white shadow-sm transition-colors" style={{ background: `linear-gradient(to right, #16a34a 0%, #16a34a ${percentage}%, #ef4444 ${percentage}%, #ef4444 100%)` }}>
       {statusText}
     </span>
   );
 };
 
 const LearningCycleLearningAction = ({ paper, onOpen }: { paper: any; onOpen: () => void }) => {
-  const [submitted, setSubmitted] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const completionId = paper?.learningCycleCompletionId?._id || paper?.learningCycleCompletionId || paper?.completionId;
-  const childId = paper?.children?._id || paper?.children;
-  const role = (localStorage.getItem("role") || JSON.parse(localStorage.getItem("user") || "{}")?.role || "").toLowerCase();
-
-  useEffect(() => {
-    let active = true;
-    const checkAttempt = async () => {
-      if (!completionId) { if (active) { setSubmitted(false); setChecking(false); } return; }
-      try {
-        const response = await api.get(`/learning-cycle/${completionId}/assessment`, {
-          params: childId && !["child", "student"].includes(role) ? { childId } : undefined,
-        });
-        const status = response?.data?.data?.attempt?.status;
-        if (active) setSubmitted(["Submitted", "Evaluated"].includes(String(status)));
-      } catch {
-        if (active) setSubmitted(false);
-      } finally {
-        if (active) setChecking(false);
-      }
-    };
-    checkAttempt();
-    return () => { active = false; };
-  }, [completionId, childId, role]);
-
+  const attempt = getLearningCycleAttempt(paper);
+  const submitted = ["Submitted", "Evaluated"].includes(String(attempt?.status || ""));
   return (
     <UIButton
       variant={submitted ? "sky" : "white"}
@@ -239,7 +144,7 @@ const LearningCycleLearningAction = ({ paper, onOpen }: { paper: any; onOpen: ()
       className="ml-3 rounded-full"
       onClick={onOpen}
       tooltipContent={submitted ? "Learning" : "Submit the assessment to unlock Learning"}
-      disabled={checking || !submitted}
+      disabled={!submitted}
     >
       Learning
     </UIButton>
@@ -507,7 +412,9 @@ const Papers = () => {
                   </>
                 ),
                 onClick: () => {
-                  const childId = row.original?.children?._id || row.original?.children;
+                  const paperChildId = row.original?.children?._id || row.original?.children;
+                  const learningCycleAttempt = row.original?.generationSource === "learning_cycle" ? getLearningCycleAttempt(row.original) : null;
+                  const childId = paperChildId || learningCycleAttempt?.child?._id || learningCycleAttempt?.child;
                   const role = (localStorage.getItem("role") || "").toLowerCase();
                   const childQuery = childId && !["child", "student"].includes(role)
                     ? `?childId=${encodeURIComponent(String(childId))}`
