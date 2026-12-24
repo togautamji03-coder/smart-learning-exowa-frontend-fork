@@ -24,8 +24,8 @@ export const paperSlice = createApi({
    
 
     getPaperList: builder.query({
-      query: ({ page = 1, pageSize = 10, search = '', filter = {}, sorting = {} }) => ({
-        url: API_GET_PAPER_LIST(page, pageSize, search, filter, sorting),
+      query: ({ page = 1, pageSize = 10, search = '', filter = {}, sorting = {}, childId }) => ({
+        url: `${API_GET_PAPER_LIST(page, pageSize, search, filter, sorting)}${childId ? `&childId=${encodeURIComponent(childId)}` : ""}`,
         method: 'GET',
       }),
     }),

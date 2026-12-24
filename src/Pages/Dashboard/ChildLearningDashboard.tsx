@@ -25,9 +25,15 @@ const safeArray = (value: any): any[] => (Array.isArray(value) ? value : []);
 const textValue = (value: any, fallback = "Not specified") =>
   typeof value === "string" && value.trim() ? value.trim() : fallback;
 
+const getPaperAnswers = (paper: PaperRecord) => {
+  if (Array.isArray(paper?.answers) && paper.answers.length) return paper.answers;
+  const attempts = safeArray(paper?.learningCycleAttempts);
+  return safeArray(attempts[0]?.answers);
+};
+
 const getPaperMetrics = (paper: PaperRecord) => {
   const questions = safeArray(paper?.questions);
-  const answers = safeArray(paper?.answers);
+  const answers = getPaperAnswers(paper);
   const questionMap = new Map(
     questions.map((question: AnyRecord) => [Number(question.questionNumber), question])
   );
@@ -82,7 +88,7 @@ const getQuestionTopic = (question: AnyRecord) => {
 
 const getWrongQuestionNumbers = (paper: PaperRecord) => {
   const questions = safeArray(paper?.questions);
-  const answers = safeArray(paper?.answers);
+  const answers = getPaperAnswers(paper);
   return [...new Set(
     answers
       .filter((answer: AnyRecord) => {
@@ -115,7 +121,14 @@ const MetricCard = ({ label, value, hint, icon: Icon }: any) => (
   </div>
 );
 
-const ChildLearningDashboard = () => {
+type ChildLearningDashboardProps = {
+  childId?: string;
+  childName?: string;
+  readOnly?: boolean;
+  onBack?: () => void;
+};
+
+const ChildLearningDashboard = ({ childId, childName, readOnly = false, onBack }: ChildLearningDashboardProps) => {
   const navigate = useNavigate();
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
@@ -137,6 +150,7 @@ const ChildLearningDashboard = () => {
   const { data, isLoading, isError, refetch } = useGetPaperListQuery({
     page: 1,
     pageSize: 1000,
+    childId: childId || undefined,
     search: "",
     filter: {},
     sorting: { id: "createdAt", desc: true },
@@ -285,9 +299,15 @@ const ChildLearningDashboard = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-medium text-blue-700">MY LEARNING DASHBOARD</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
-              {selectedChapter ? selectedChapter : selectedSubject || "Learning Dashboard"}
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="mt-1 text-2xl font-bold text-slate-900 md:text-3xl">
+                  {selectedChapter ? selectedChapter : selectedSubject || (readOnly ? `${childName || "Student"}'s Learning Dashboard` : "Learning Dashboard")}
+                </h1>
+                {readOnly && <p className="mt-1 text-xs font-medium text-amber-700">Teacher view · Read only</p>}
+              </div>
+              {onBack && <button onClick={onBack} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back to Teacher Dashboard</button>}
+            </div>
             <p className="mt-1 text-sm text-slate-500">
               {selectedChapter
                 ? `${selectedSubject} · Chapter insights and paper history`
@@ -315,7 +335,7 @@ const ChildLearningDashboard = () => {
             <ClipboardList className="mx-auto text-slate-400" size={34} />
             <h2 className="mt-3 text-lg font-semibold text-slate-800">No papers yet</h2>
             <p className="mt-1 text-sm text-slate-500">Your papers and learning insights will appear here after a mock test is available.</p>
-            <button onClick={() => navigate("/papers")} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Go to Papers</button>
+            {!readOnly && <button onClick={() => navigate("/papers")} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Go to Papers</button>}
           </div>
         ) : (
           <>
@@ -432,7 +452,7 @@ const ChildLearningDashboard = () => {
                       return (
                         <div key={paper._id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
                           <div className="min-w-0"><h3 className="font-semibold text-slate-900">{textValue(paper.subject, selectedSubject)} · {date}</h3><p className="mt-1 text-xs text-slate-500">{metrics.total} questions · {metrics.attempted} attempted · {metrics.accuracy}% accuracy</p><div className="mt-2 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-700">{metrics.correct} correct</span><span className="rounded-full bg-red-50 px-2 py-1 font-medium text-red-700">{metrics.wrong} incorrect</span><span className="rounded-full bg-blue-50 px-2 py-1 font-medium text-blue-700">R3 First-Level {r3Progress.verified}/{r3Progress.total} verified</span></div></div>
-                          <div className="flex shrink-0 gap-2"><button onClick={() => openPaper(paper, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">View</button><button onClick={() => openPaper(paper, true)} disabled={Boolean(paper.otp)} title={paper.otp ? "Learning view is unavailable while OTP is active" : "Open Learning"} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Learning</button></div>
+                          {!readOnly && <div className="flex shrink-0 gap-2"><button onClick={() => openPaper(paper, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">View</button><button onClick={() => openPaper(paper, true)} disabled={Boolean(paper.otp)} title={paper.otp ? "Learning view is unavailable while OTP is active" : "Open Learning"} className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Learning</button></div>}
                         </div>
                       );
                     })}
