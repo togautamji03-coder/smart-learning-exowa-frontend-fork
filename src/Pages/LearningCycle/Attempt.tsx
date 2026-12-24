@@ -3,22 +3,145 @@ import { useNavigate, useParams } from "react-router-dom";
 import UILayout from "@/UI/Elements/Layout";
 import { apiUrl } from "@/config";
 import { ErrorToaster } from "@/UI/Elements/Toast";
-import { useGenerateR3FactorMutation } from "@/service/learningVerification";
-import R3FactorDialog from "@/components/L3_R3FactorDialog";
 
-type Question={questionNumber:number;question?:string;questionText?:string;text?:string;options?:any;choices?:Record<string,string>;optionA?:string;optionB?:string;optionC?:string;optionD?:string;correctAnswer?:string};
-const token=()=>localStorage.getItem("token")||"";
-export default function LearningCycleAttempt(){
- const {id="",childId=""}=useParams(); const navigate=useNavigate();
- const cached=sessionStorage.getItem(`slc:${id}:${childId}`); const data=cached?JSON.parse(cached):null;
- const paper=data?.paper; const questions:Question[]=Array.isArray(paper?.questions)?paper.questions:[];
- const [answers,setAnswers]=useState<Record<number,string>>({}); const [generateR3,{isLoading:r3Loading}]=useGenerateR3FactorMutation(); const [r3Open,setR3Open]=useState(false); const [r3Data,setR3Data]=useState<any>(null); const [r3Question,setR3Question]=useState<Question|null>(null); const [r3Error,setR3Error]=useState(""); const [busy,setBusy]=useState(false); const [result,setResult]=useState<any>(null); const [seconds,setSeconds]=useState(0);
- useEffect(()=>{const timer=window.setInterval(()=>setSeconds(s=>s+1),1000);return()=>window.clearInterval(timer);},[]);
- const options=(q:Question):string[]=>{if(q.choices&&typeof q.choices==='object')return ['A','B','C','D','E'].map(k=>q.choices?.[k]).filter(Boolean) as string[];if(Array.isArray(q.options))return q.options.map((x:any)=>typeof x==='string'?x:String(x?.option??x?.text??''));if(q.options&&typeof q.options==='object')return Object.values(q.options).map(String);return [q.optionA,q.optionB,q.optionC,q.optionD].filter(Boolean) as string[];};
- const openR3=async(q:Question)=>{setR3Question(q);setR3Error("");setR3Data(null);setR3Open(true);try{const response:any=await generateR3({paperId:String(paper?._id||data?.paperId||""),questionId:String(q.questionNumber),questionNumber:Number(q.questionNumber),childId}).unwrap();setR3Data(response?.data||response);}catch(e:any){setR3Error(e?.data?.message||"Unable to load R3 Factor.");}};
- const mergeExpanded=(factorId:string,children:any[],terminal?:boolean)=>{setR3Data((previous:any)=>{if(!previous)return previous;const visit=(items:any[]):any[]=>items.map(item=>item.factorId===factorId?{...item,children,terminal:!!terminal,expansionStatus:terminal?"terminal":"expanded",expanded:true}:({...item,children:visit(item.children||[])}));return {...previous,factors:visit(previous.factors||[])};});};
- const submit=async()=>{setBusy(true);try{const payload={childId,answers:Object.entries(answers).map(([questionNumber,option])=>({questionNumber:Number(questionNumber),option})),timeTaken:seconds};const r=await fetch(`${apiUrl}/api/learning-cycle/${id}/submit`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token()}`},body:JSON.stringify(payload)});const p=await r.json();if(!r.ok)throw new Error(p.message||'Submission failed');setResult(p.data);}catch(e:any){ErrorToaster(e.message||'Unable to submit assessment');}finally{setBusy(false);}};
- if(!data||!paper)return <UILayout><main className="mx-auto max-w-3xl p-6"><p>Assessment session not found. Please reopen it from Learning Cycle.</p><button className="mt-3 rounded bg-blue-700 px-4 py-2 text-white" onClick={()=>navigate('/learning-cycle')}>Back</button></main></UILayout>;
- return <UILayout><main className="mx-auto max-w-3xl space-y-5 p-4 md:p-6"><header><h1 className="text-2xl font-bold">{paper.subject} — {paper.chapter_from}</h1><p className="text-sm text-slate-600">Class {paper.className} · {paper.syllabus} · {questions.length} questions</p></header>
- {result?<section className="rounded-xl border bg-white p-6"><h2 className="text-xl font-bold">Assessment Result</h2><p className="mt-3 text-4xl font-bold text-blue-700">{result.attempt.accuracy}%</p><p className="mt-2">Correct: {result.attempt.correct} · Incorrect: {result.attempt.wrong} · Attempted: {result.attempt.attempted}/{result.attempt.totalQuestions}</p><p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">{result.insights.nextAction}</p><button onClick={()=>navigate('/learning-cycle')} className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-white">Back to Learning Cycle</button></section>:<><div className="flex justify-between text-sm text-slate-500"><span>Answered {Object.keys(answers).length}/{questions.length}</span><span>Time: {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span></div>{questions.map((q,i)=>{const n=Number(q.questionNumber)||i+1;return <section key={n} className="rounded-xl border bg-white p-4"><div className="flex flex-wrap items-start justify-between gap-2"><p className="font-semibold">Q{n}. {q.question||q.questionText||q.text||'Question text unavailable'}</p><button type="button" disabled={r3Loading} onClick={()=>openR3(q)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700">{r3Loading&&r3Question?.questionNumber===q.questionNumber?'Analysing…':'R3 Factor'}</button></div><div className="mt-3 grid gap-2">{options(q).map((op,j)=>{const value=String.fromCharCode(65+j);const label=/^[A-D][).:]\s*/.test(op)?op:`${value}. ${op}`;return <label key={j} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 ${answers[n]===value||answers[n]===op?'border-blue-500 bg-blue-50':''}`}><input type="radio" name={`q-${n}`} checked={answers[n]===value||answers[n]===op} onChange={()=>setAnswers(a=>({...a,[n]:value}))}/><span>{label}</span></label>;})}</div></section>})}<button disabled={busy} onClick={submit} className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:opacity-50">{busy?'Submitting…':'Submit Assessment'}</button></>}</main>{r3Question&&<R3FactorDialog open={r3Open} onClose={()=>setR3Open(false)} paperId={String(paper?._id||data?.paperId||"")} questionId={String(r3Question.questionNumber)} questionNumber={Number(r3Question.questionNumber)} childId={childId} data={r3Data} isGenerating={r3Loading} error={r3Error} onRetry={()=>openR3(r3Question)} onExpanded={mergeExpanded} onProgressUpdated={async()=>{const response:any=await generateR3({paperId:String(paper?._id||data?.paperId||""),questionId:String(r3Question.questionNumber),questionNumber:Number(r3Question.questionNumber),childId}).unwrap();setR3Data(response?.data||response);}}/>}</UILayout>;
+type Question = {
+  questionNumber: number;
+  question?: string;
+  questionText?: string;
+  text?: string;
+  options?: any;
+  choices?: Record<string, string>;
+  optionA?: string;
+  optionB?: string;
+  optionC?: string;
+  optionD?: string;
+};
+
+const token = () => localStorage.getItem("token") || "";
+
+export default function LearningCycleAttempt() {
+  const { id = "", childId = "" } = useParams();
+  const navigate = useNavigate();
+  const cached = sessionStorage.getItem(`slc:${id}:${childId}`);
+  const data = cached ? JSON.parse(cached) : null;
+  const paper = data?.paper;
+  const questions: Question[] = Array.isArray(paper?.questions) ? paper.questions : [];
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<any>(null);
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const options = (question: Question): string[] => {
+    if (question.choices && typeof question.choices === "object") {
+      return ["A", "B", "C", "D", "E"].map((key) => question.choices?.[key]).filter(Boolean) as string[];
+    }
+    if (Array.isArray(question.options)) {
+      return question.options.map((item: any) => typeof item === "string" ? item : String(item?.option ?? item?.text ?? ""));
+    }
+    if (question.options && typeof question.options === "object") return Object.values(question.options).map(String);
+    return [question.optionA, question.optionB, question.optionC, question.optionD].filter(Boolean) as string[];
+  };
+
+  const submit = async () => {
+    if (Object.keys(answers).length !== questions.length) {
+      ErrorToaster(`Please answer all ${questions.length} questions before submitting.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      // The backend derives the learner's Child profile from the authenticated
+      // account. childId is retained in the route for parent-selected sessions,
+      // but is never trusted for a child/student login.
+      const payload = {
+        childId,
+        answers: Object.entries(answers).map(([questionNumber, option]) => ({
+          questionNumber: Number(questionNumber),
+          option,
+        })),
+        timeTaken: seconds,
+      };
+      const response = await fetch(`${apiUrl}/api/learning-cycle/${id}/submit`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token()}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.message || "Submission failed");
+      setResult(body.data);
+    } catch (error: any) {
+      ErrorToaster(error?.message || "Unable to submit assessment");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!data || !paper) {
+    return (
+      <UILayout>
+        <main className="mx-auto max-w-3xl p-6">
+          <p>Assessment session not found. Please reopen it from your Papers page.</p>
+          <button onClick={() => navigate("/papers")} className="mt-3 rounded bg-blue-700 px-4 py-2 text-white">Back to Papers</button>
+        </main>
+      </UILayout>
+    );
+  }
+
+  return (
+    <UILayout>
+      <main className="mx-auto max-w-3xl space-y-5 p-4 md:p-6">
+        <header>
+          <h1 className="text-2xl font-bold">{paper.subject} — {paper.chapter_from}</h1>
+          <p className="text-sm text-slate-600">Class {paper.className} · {paper.syllabus} · {questions.length} questions</p>
+        </header>
+
+        {result ? (
+          <section className="rounded-xl border bg-white p-6">
+            <h2 className="text-xl font-bold">Assessment Result</h2>
+            <p className="mt-3 text-4xl font-bold text-blue-700">{result.attempt.accuracy}%</p>
+            <p className="mt-2">Correct: {result.attempt.correct} · Incorrect: {result.attempt.wrong} · Attempted: {result.attempt.attempted}/{result.attempt.totalQuestions}</p>
+            <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">{result.insights.nextAction}</p>
+            <button onClick={() => navigate(`/papers/${paper._id}`)} className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-white">View Submitted Paper</button>
+          </section>
+        ) : (
+          <>
+            <div className="flex justify-between text-sm text-slate-500">
+              <span>Answered {Object.keys(answers).length}/{questions.length}</span>
+              <span>Time: {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
+            </div>
+            {questions.map((question, index) => {
+              const number = Number(question.questionNumber) || index + 1;
+              return (
+                <section key={number} className="rounded-xl border bg-white p-4">
+                  <p className="font-semibold">Q{number}. {question.question || question.questionText || question.text || "Question text unavailable"}</p>
+                  <div className="mt-3 grid gap-2">
+                    {options(question).map((option, optionIndex) => {
+                      const value = String.fromCharCode(65 + optionIndex);
+                      const label = /^[A-E][).:]\s*/.test(option) ? option : `${value}. ${option}`;
+                      return (
+                        <label key={optionIndex} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 ${answers[number] === value || answers[number] === option ? "border-blue-500 bg-blue-50" : ""}`}>
+                          <input type="radio" name={`question-${number}`} checked={answers[number] === value || answers[number] === option} onChange={() => setAnswers((previous) => ({ ...previous, [number]: value }))} />
+                          <span>{label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+            <button disabled={busy || questions.length === 0} onClick={submit} className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white disabled:opacity-50">
+              {busy ? "Submitting…" : "Submit Assessment"}
+            </button>
+          </>
+        )}
+      </main>
+    </UILayout>
+  );
 }

@@ -13,6 +13,7 @@ import UIButton from "@/UI/Elements/Button";
 import UISelect from "@/UI/Elements/Select";
 import { ErrorToaster, SuccessToaster } from "@/UI/Elements/Toast";
 import { BaseURL } from "../../config";
+import api from "@/service/api";
 
 const PaperView = () => {
   const param = useParams();
@@ -66,10 +67,56 @@ const PaperView = () => {
   // Normalize the payload so Learning Cycle questions are not silently hidden.
   const paperData = singlePaper?.data?.data || singlePaper?.data || singlePaper || {};
   const questions = Array.isArray(paperData?.questions) ? paperData.questions : [];
-  const answers = Array.isArray(paperData?.answers) ? paperData.answers : [];
+  const paperAnswers = Array.isArray(paperData?.answers) ? paperData.answers : [];
+  const completionId = paperData?.learningCycleCompletionId?._id
+    || paperData?.learningCycleCompletionId
+    || paperData?.completion?._id
+    || paperData?.completionId;
+  const isLearningCyclePaper = paperData?.generationSource === "learning_cycle"
+    || paperData?.paperType === "LearningCycle"
+    || Boolean(completionId);
+  const [learningCycleAssessment, setLearningCycleAssessment] = useState<any>(null);
+  const [learningCycleAssessmentLoading, setLearningCycleAssessmentLoading] = useState(false);
+  const [learningCycleAssessmentError, setLearningCycleAssessmentError] = useState("");
+
+  // A Learning Cycle paper is a shared question source. Its submitted answers
+  // belong to the authenticated student's LearningCycleAttempt, not Paper.answers.
+  // Load that attempt using the logged-in student's token; never ask the student
+  // to select their own profile or read another student's answers.
+  useEffect(() => {
+    let active = true;
+    const loadOwnAttempt = async () => {
+      if (!isLearningCyclePaper || !completionId || !isChildLogin) {
+        setLearningCycleAssessment(null);
+        setLearningCycleAssessmentError("");
+        return;
+      }
+      setLearningCycleAssessmentLoading(true);
+      setLearningCycleAssessmentError("");
+      try {
+        const response = await api.get(`/learning-cycle/${completionId}/assessment`);
+        if (active) setLearningCycleAssessment(response?.data?.data || response?.data || null);
+      } catch (error: any) {
+        if (active) {
+          setLearningCycleAssessment(null);
+          setLearningCycleAssessmentError(error?.response?.data?.message || "Unable to load your submitted attempt.");
+        }
+      } finally {
+        if (active) setLearningCycleAssessmentLoading(false);
+      }
+    };
+    loadOwnAttempt();
+    return () => { active = false; };
+  }, [isLearningCyclePaper, completionId, isChildLogin]);
+
+  const attemptStatus = String(learningCycleAssessment?.attempt?.status || "");
+  const learningCycleSubmitted = ["Submitted", "Evaluated"].includes(attemptStatus);
+  const answers = isLearningCyclePaper
+    ? (learningCycleSubmitted ? (learningCycleAssessment?.attempt?.answers || []) : [])
+    : paperAnswers;
   const OTP = paperData?.otp;
   const QuestionURL = paperData?.url;
-  const childName = paperData?.children?.name || "";
+  const childName = paperData?.children?.name || learningCycleAssessment?.child?.name || loggedInChildName || "";
   const childGrade = paperData?.children?.grade || "";
   const [copied, setCopied] = useState(false);
   const [showMessage, setShowMessage] = useState(false);
@@ -166,31 +213,25 @@ const PaperView = () => {
     };
 
     const handlePractice = () => {
+      // Learning Cycle papers are shared question sources. Route the logged-in
+      // child directly to the child-scoped assessment flow before checking any
+      // locally cached profile ID; the backend resolves the profile from auth.
+      if (isLearningCyclePaper) {
+        if (!completionId) {
+          ErrorToaster("This Learning Cycle paper is missing its assessment link. Please ask the teacher to reopen or regenerate the Learning Cycle.");
+          return;
+        }
+        navigate(`/learning-cycle/${completionId}/select-student`);
+        setShowGeneratedLink(false);
+        return;
+      }
+
       if (!selectedChild) {
         if (isChildLogin) {
           ErrorToaster("Your student profile is still loading or is not linked to this login. Please refresh once or contact your parent.");
           return;
         }
         setShowPopup(true);
-        return;
-      }
-
-      // Learning Cycle papers are shared question sources. They must be opened
-      // through the child-scoped assessment flow so answers are saved in that
-      // child's LearningCycleAttempt, never on the shared Paper document.
-      const completionId = paperData?.learningCycleCompletionId?._id
-        || paperData?.learningCycleCompletionId
-        || paperData?.completion?._id
-        || paperData?.completionId;
-      if (paperData?.generationSource === "learning_cycle" || completionId) {
-        if (!completionId) {
-          ErrorToaster("This Learning Cycle paper is missing its assessment link. Please ask the teacher to reopen or regenerate the Learning Cycle.");
-          return;
-        }
-        // This route resolves the authenticated child's own profile internally.
-        // ProtectedRoute explicitly permits this assessment route for child users.
-        navigate(`/learning-cycle/${completionId}/select-student`);
-        setShowGeneratedLink(false);
         return;
       }
 
@@ -475,12 +516,18 @@ const PaperView = () => {
             </div>
           )}
           <div className="border border-dark p-4 md:p-6 rounded-lg shadow">
-            {renderQuestions()}
+            {isLearningCyclePaper && isChildLogin && learningCycleAssessmentLoading ? (
+              <p className="py-8 text-center text-sm text-gray-500">Loading your assessment and submitted answers…</p>
+            ) : isLearningCyclePaper && isChildLogin && learningCycleAssessmentError ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                {learningCycleAssessmentError}
+              </div>
+            ) : renderQuestions()}
           </div>
         </div>
 
         {/* Result Summary */}
-        {answers?.length > 0 && (
+        {answers?.length > 0 && (!isLearningCyclePaper || learningCycleSubmitted) && (
           <div className="w-full md:w-1/3">
             <div className="border border-dark shadow rounded-lg p-4 md:p-6">
               <h3 className="text-lg md:text-xl font-bold text-center text-gray-800 border-b pb-3 mb-4">
@@ -527,8 +574,8 @@ const PaperView = () => {
                 </div>
               </div>
               
-              {/* Learning Button */}
-              <div className="mt-6 pt-4 border-t border-gray-200">
+              {/* Learning is available only after the learner has submitted the paper. */}
+              {(!isLearningCyclePaper || learningCycleSubmitted) && <div className="mt-6 pt-4 border-t border-gray-200">
                 <UIButton
                   variant="outline"
                   size="lg"
@@ -538,7 +585,7 @@ const PaperView = () => {
                   <BookOpen size={20} />
                   View Learning Content
                 </UIButton>
-              </div>
+              </div>}
             </div>
           </div>
         )}

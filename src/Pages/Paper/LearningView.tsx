@@ -205,8 +205,12 @@ const pollLearningUntilReady = (
                     (x: any) => x._id === learningId
                 );
 
+            // Learning resource generation and I-Learnt verification have
+            // separate status fields. A resource can contain its completed AI
+            // explanation while its verification status is still Pending.
+            // Treat the explanation itself as the readiness signal.
             if (
-                learningItem?.status === "Completed"
+                learningItem && String(learningItem.explanation || "").trim().length > 0
             ) {
 
               console.log("✅ STATUS COMPLETED");
@@ -662,10 +666,10 @@ if (
 
     setSelectedQuestionForLearning(nextLearning);
 
-    // Already completed
-    if (
-        learningItem.status === "Completed"
-    ) {
+    // The LearningVerification.status field tracks the I-Learnt quiz, not
+    // whether the AI explanation exists. The saved explanation is the source
+    // of truth for Learning Content readiness.
+    if (String(learningItem.explanation || "").trim().length > 0) {
 
         console.log("✅ Already Completed");
 
