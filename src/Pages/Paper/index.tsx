@@ -20,21 +20,78 @@ import api from "@/service/api";
  */
 const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
   const [getVerificationStatus] = useLazyGetLearningVerificationQuery();
+  const isLearningCycle = paper?.generationSource === "learning_cycle";
+  const completionId =
+    paper?.learningCycleCompletionId?._id ||
+    paper?.learningCycleCompletionId ||
+    paper?.completionId;
+  const childId = paper?.children?._id || paper?.children;
+  const role = (
+    localStorage.getItem("role") ||
+    JSON.parse(localStorage.getItem("user") || "{}")?.role ||
+    ""
+  ).toLowerCase();
 
+  // Manual papers already carry answers on the Paper document. Learning Cycle
+  // papers deliberately keep the shared Paper answer-free, so load the learner's
+  // submitted attempt and normalize it into the same {questions, answers} shape.
+  const [attemptData, setAttemptData] = useState<any>(null);
+  const [attemptLoading, setAttemptLoading] = useState(isLearningCycle);
+
+  useEffect(() => {
+    let active = true;
+    const loadAttempt = async () => {
+      if (!isLearningCycle) {
+        setAttemptData(null);
+        setAttemptLoading(false);
+        return;
+      }
+      if (!completionId) {
+        setAttemptData(null);
+        setAttemptLoading(false);
+        return;
+      }
+      setAttemptLoading(true);
+      try {
+        const response = await api.get(`/learning-cycle/${completionId}/assessment`, {
+          params: childId && !["child", "student"].includes(role) ? { childId } : undefined,
+        });
+        if (active) setAttemptData(response?.data?.data || null);
+      } catch (error) {
+        if (active) setAttemptData(null);
+      } finally {
+        if (active) setAttemptLoading(false);
+      }
+    };
+    loadAttempt();
+    return () => { active = false; };
+  }, [isLearningCycle, completionId, childId, role]);
+
+  const questions = isLearningCycle
+    ? (attemptData?.paper?.questions || paper?.questions || [])
+    : (Array.isArray(paper?.questions) ? paper.questions : []);
+  const attemptStatus = String(attemptData?.attempt?.status || "");
+  const attemptSubmitted = ["Submitted", "Evaluated"].includes(attemptStatus);
+  const answers = isLearningCycle
+    ? (attemptSubmitted && Array.isArray(attemptData?.attempt?.answers)
+        ? attemptData.attempt.answers
+        : [])
+    : (Array.isArray(paper?.answers) ? paper.answers : []);
+
+  // SAME manual-paper calculation: compare saved answer option with the
+  // correct answer on the question, excluding skipped ("E") answers.
   const wrongQuestionNumbers = useMemo(() => {
-    const questions = Array.isArray(paper?.questions) ? paper.questions : [];
-    const answers = Array.isArray(paper?.answers) ? paper.answers : [];
     const wrong = answers.filter((answer: any) => {
-      if (!answer || answer.option === "E") return false;
+      if (!answer || answer.option === "E" || answer.option === "") return false;
       const question = questions.find(
         (item: any) => Number(item.questionNumber) === Number(answer.questionNumber)
       );
-      return Boolean(question) && question.correctAnswer !== answer.option;
+      return Boolean(question) && String(question.correctAnswer).trim() !== String(answer.option).trim();
     });
     return [...new Set(wrong.map((answer: any) => Number(answer.questionNumber)))];
-  }, [paper?.questions, paper?.answers]);
+  }, [questions, answers]);
 
-  const cacheKey = `exowa:r3-progress:${paper?._id || "unknown"}`;
+  const cacheKey = `exowa:r3-progress:${paper?._id || "unknown"}${isLearningCycle ? `:${childId || "learner"}` : ""}`;
   const readCachedProgress = () => {
     try {
       const saved = localStorage.getItem(cacheKey);
@@ -43,29 +100,30 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
       const cachedNumbers = Array.isArray(parsed?.verifiedQuestionNumbers)
         ? parsed.verifiedQuestionNumbers.map(Number)
         : [];
-      return cachedNumbers.filter((number: number) =>
-        wrongQuestionNumbers.includes(number)
-      ).length;
+      return cachedNumbers.filter((number: number) => wrongQuestionNumbers.includes(number)).length;
     } catch {
       return 0;
     }
   };
 
-  // Show the last known progress immediately, then refresh it from the server.
   const [verifiedQuestions, setVerifiedQuestions] = useState(readCachedProgress);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-
     const loadProgress = async () => {
+      if (isLearningCycle && (attemptLoading || !attemptSubmitted)) {
+        setVerifiedQuestions(0);
+        setChecking(false);
+        return;
+      }
       if (!paper?._id || wrongQuestionNumbers.length === 0) {
         setVerifiedQuestions(0);
         setChecking(false);
         return;
       }
 
-      // Restore the correct paper's cached value if this table cell is reused.
+      // Keep the same cached-progress-first behaviour as Manual papers.
       try {
         const saved = localStorage.getItem(cacheKey);
         const cachedNumbers = saved
@@ -80,15 +138,11 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
       }
 
       setChecking(true);
-
-      // Fetch all question statuses concurrently instead of waiting for each
-      // network request to finish before starting the next one.
       const results = await Promise.allSettled(
         wrongQuestionNumbers.map((questionNumber) =>
           getVerificationStatus({ paperId: paper._id, questionNumber }).unwrap()
         )
       );
-
       if (cancelled) return;
 
       const verifiedNumbers = results.flatMap((result, index) => {
@@ -99,10 +153,8 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
           : [];
       });
 
-      // Keep the last known value if one or more requests failed; a network
-      // failure must not incorrectly turn a previously green segment red.
-      const allRequestsSucceeded = results.every((result) => result.status === "fulfilled");
-      if (allRequestsSucceeded) {
+      // Do not overwrite cached progress if any status request failed.
+      if (results.every((result) => result.status === "fulfilled")) {
         setVerifiedQuestions(verifiedNumbers.length);
         try {
           localStorage.setItem(
@@ -110,25 +162,34 @@ const PaperR3ProgressStatus = ({ paper }: { paper: any }) => {
             JSON.stringify({ verifiedQuestionNumbers: verifiedNumbers, updatedAt: Date.now() })
           );
         } catch {
-          // Progress still works for this page view if browser storage is unavailable.
+          // Continue rendering the live result if browser storage is unavailable.
         }
       }
-
       setChecking(false);
     };
-
     loadProgress();
     return () => { cancelled = true; };
-  }, [paper?._id, wrongQuestionNumbers, getVerificationStatus]);
+  }, [
+    paper?._id,
+    wrongQuestionNumbers,
+    getVerificationStatus,
+    isLearningCycle,
+    attemptLoading,
+    attemptSubmitted,
+    cacheKey,
+  ]);
+
+  if (isLearningCycle && attemptLoading) {
+    return <span className="inline-flex min-w-[92px] justify-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">Loading...</span>;
+  }
+  if (isLearningCycle && !attemptSubmitted) {
+    return <span className="inline-flex min-w-[92px] justify-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">Assessment Ready</span>;
+  }
 
   const total = wrongQuestionNumbers.length;
   const verified = Math.min(verifiedQuestions, total);
-  const isLearningCycle = paper?.generationSource === "learning_cycle";
-  const hasAttemptAnswers = Array.isArray(paper?.answers) && paper.answers.length > 0;
   const percentage = total === 0 ? 100 : Math.round((verified / total) * 100);
-  const statusText = total === 0
-    ? (isLearningCycle && !hasAttemptAnswers ? "Assessment Ready" : "No errors")
-    : `${verified}/${total} Verified`;
+  const statusText = total === 0 ? "No errors" : `${verified}/${total} Verified`;
 
   return (
     <span
