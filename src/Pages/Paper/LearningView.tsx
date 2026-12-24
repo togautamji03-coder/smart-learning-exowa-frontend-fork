@@ -180,8 +180,6 @@ const explanationTimer =
   
   const [waitingForExplanation, setWaitingForExplanation] =
 useState(false);
-const [learningGenerationTimedOut, setLearningGenerationTimedOut] =
-useState(false);
 
 const pollingTimer =
 useRef<NodeJS.Timeout | null>(null);
@@ -194,12 +192,11 @@ const pollLearningUntilReady = (
     if (pollingTimer.current) {
         clearInterval(pollingTimer.current);
     }
-    setLearningGenerationTimedOut(false);
-    let pollAttempts = 0;
 
     pollingTimer.current = setInterval(async () => {
-        pollAttempts += 1;
+
         try {
+
             const result: any =
                 await refetchAllLearningResources();
 
@@ -208,7 +205,9 @@ const pollLearningUntilReady = (
                     (x: any) => x._id === learningId
                 );
 
-            if (learningItem?.status === "Completed") {
+            if (
+                learningItem?.status === "Completed"
+            ) {
 
               console.log("✅ STATUS COMPLETED");
 
@@ -245,23 +244,8 @@ if (freshData?.data?.data) {
 
 }            }
 
-            // Do not leave the learner on an infinite spinner if the server
-            // never creates/completes the explanation resource.
-            if (pollAttempts >= 40) {
-                clearInterval(pollingTimer.current!);
-                pollingTimer.current = null;
-                setWaitingForExplanation(false);
-                setLearningGenerationTimedOut(true);
-            }
-
         } catch (e) {
-            console.log("Waiting for Learning Content resource...", e);
-            if (pollAttempts >= 40) {
-                clearInterval(pollingTimer.current!);
-                pollingTimer.current = null;
-                setWaitingForExplanation(false);
-                setLearningGenerationTimedOut(true);
-            }
+            console.log("Waiting...");
         }
 
     }, 3000);
@@ -437,7 +421,6 @@ const {
     setSelectedPdf(null);
 
     setWaitingForExplanation(true);
-    setLearningGenerationTimedOut(false);
 
     const nextLearning = {
         ...pendingLearningQuestion,
@@ -1195,7 +1178,6 @@ if (SHOW_VIDEO && videos.length > 0) {
     fetchingLearning={fetchingLearning}
 
     waitingForExplanation={waitingForExplanation}
-    learningGenerationTimedOut={learningGenerationTimedOut}
 
     learningData={learningData}
 
