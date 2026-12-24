@@ -25,6 +25,39 @@ const getLearningCycleAttempt = (paper: any) => {
   return attempts.find((attempt: any) => ["Submitted", "Evaluated"].includes(String(attempt?.status))) || attempts[0] || null;
 };
 
+/** Resolve the score from the correct answer source for each paper type.
+ * Manual papers store answers on Paper; Learning Cycle papers store them on
+ * the selected child's LearningCycleAttempt.
+ */
+const getPaperResult = (paper: any) => {
+  const isLearningCycle = paper?.generationSource === "learning_cycle";
+  const attempt = isLearningCycle ? getLearningCycleAttempt(paper) : null;
+  const submitted = !isLearningCycle || ["Submitted", "Evaluated"].includes(String(attempt?.status || ""));
+  if (!submitted) return null;
+
+  const questions = Array.isArray(paper?.questions) ? paper.questions : [];
+  const answers = isLearningCycle
+    ? (Array.isArray(attempt?.answers) ? attempt.answers : [])
+    : (Array.isArray(paper?.answers) ? paper.answers : []);
+
+  const marksObtained = answers.reduce((score: number, answer: any) => {
+    if (!answer || answer.option === "E" || answer.option === "") return score;
+    const question = questions.find((item: any) =>
+      Number(item?.questionNumber) === Number(answer?.questionNumber)
+    );
+    if (!question) return score;
+    return String(question.correctAnswer).trim() === String(answer.option).trim()
+      ? score + 1
+      : score - 2;
+  }, 0);
+
+  const totalQuestions = questions.length;
+  const percentage = totalQuestions > 0
+    ? Math.max(0, (marksObtained / totalQuestions) * 100).toFixed(2)
+    : "0.00";
+  return { marksObtained, percentage };
+};
+
 /**
  * Shows R3 learning-verification progress for incorrectly answered questions.
  * Learning Cycle answers are supplied by the existing Paper List API response.
@@ -294,30 +327,11 @@ const Papers = () => {
       class: "",
       accessor: "marksObtained",
       cell: (info) => {
-        const { questions = [], answers = [] } = info.row.original;
-        const obtainedMarks = answers.reduce((score, answer) => {
-          const question = questions.find(
-            (q) => q.questionNumber === answer.questionNumber
-          );
-
-          // If answer is "E" (no answer/skip), don't add or subtract marks
-          if (answer.option === "E") {
-            return score;
-          }
-
-          // If answer is correct, add 1 mark
-          if (question?.correctAnswer === answer.option) {
-            return score + 1;
-          }
-
-          // If answer is wrong, subtract 1 mark (negative marking)
-          return score - 2;
-        }, 0);
+        const result = getPaperResult(info.row.original);
+        if (!result) return <span className="text-slate-500">-</span>;
         return (
-          <span
-            className={obtainedMarks >= 0 ? "text-green-600" : "text-red-600"}
-          >
-            {obtainedMarks}
+          <span className={result.marksObtained >= 0 ? "text-green-600" : "text-red-600"}>
+            {result.marksObtained}
           </span>
         );
       },
@@ -329,36 +343,11 @@ const Papers = () => {
       class: "",
       accessor: "percentage",
       cell: (info) => {
-        const { questions = [], answers = [] } = info.row.original;
-        const totalMarks = questions.length;
-        const obtainedMarks = answers.reduce((score, answer) => {
-          const question = questions.find(
-            (q) => q.questionNumber === answer.questionNumber
-          );
-
-          // If answer is "E" (no answer/skip), don't add or subtract marks
-          if (answer.option === "E") {
-            return score;
-          }
-
-          // If answer is correct, add 1 mark
-          if (question?.correctAnswer === answer.option) {
-            return score + 1;
-          }
-
-          // If answer is wrong, subtract 1 mark (negative marking)
-          return score - 2;
-        }, 0);
-        // Calculate percentage, ensuring it doesn't go below 0
-        const percentage =
-          totalMarks > 0
-            ? Math.max(0, (obtainedMarks / totalMarks) * 100).toFixed(2)
-            : "0.00";
+        const result = getPaperResult(info.row.original);
+        if (!result) return <span className="text-slate-500">-</span>;
         return (
-          <span
-            className={obtainedMarks >= 0 ? "text-green-600" : "text-red-600"}
-          >
-            {percentage}%
+          <span className={result.marksObtained >= 0 ? "text-green-600" : "text-red-600"}>
+            {result.percentage}%
           </span>
         );
       },
