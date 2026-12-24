@@ -6,9 +6,10 @@ import { useGetTeacherDashboardQuery, useGetChildRelationshipsQuery } from "@/se
 import { useGetAdminApprovalsQuery } from "@/service/hierarchy";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import ChildLearningDashboard from "./ChildLearningDashboard";
 
 const Card = ({ label, value, helper }: any) => <div className="rounded-xl border bg-white p-5 shadow-sm"><p className="text-sm text-slate-500">{label}</p><h2 className="mt-1 text-3xl font-bold text-slate-900">{value ?? 0}</h2>{helper && <p className="mt-1 text-xs text-slate-500">{helper}</p>}</div>;
-const Dashboard = () => {
+const RoleDashboard = () => {
   const role = localStorage.getItem("role") || "";
   const [activeChild, setActiveChild] = useState<any>(null);
   const parentQuery = useGetParentDashboardQuery(undefined, { skip: role !== "parent" || !!activeChild });
@@ -33,4 +34,15 @@ const Dashboard = () => {
     {childMode && <><div className="mt-5 flex items-center justify-between"><div><h1 className="text-3xl font-bold">{childData?.child?.name || activeChild?.name || "Student Dashboard"}</h1><p className="mt-1 text-sm text-slate-500">Your papers and connected teachers.</p></div>{role === "parent" && <UIButton onClick={backToParent}>Back to Parent Dashboard</UIButton>}</div>{childQuery.isLoading ? <p className="mt-6">Loading child dashboard…</p> : <><div className="mt-6 grid gap-4 sm:grid-cols-2"><Card label="Class" value={childData?.child?.grade || activeChild?.grade || "—"}/><Card label="Total Papers" value={childData?.summary?.paperCount ?? 0}/></div><div className="mt-7 grid gap-5 lg:grid-cols-2"><section className="rounded-xl border bg-white p-5"><h2 className="mb-3 font-semibold">Connected teachers</h2>{(childRelations.data?.data || []).map((r: any) => <div key={r._id} className="flex items-center justify-between border-b py-3"><div><p className="font-medium">{r.teacher?.name || "Teacher"}{r.isPrimaryTeacher ? " · Primary" : ""}</p><p className="text-xs text-slate-500">{r.subject?.name || r.subject?.subjectName || "General"}</p></div><span className={`rounded-full px-2 py-1 text-xs ${r.status === "approved" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{r.status}</span></div>)}{!childRelations.isLoading && !(childRelations.data?.data || []).length && <p className="text-sm text-slate-500">No teacher associations found.</p>}</section><section className="rounded-xl border bg-white p-5"><h2 className="mb-3 font-semibold">Recent papers</h2>{(childData?.papers || []).map((paper: any) => <div key={paper._id} className="border-b py-3"><p className="font-medium">{paper.subject} · {paper.chapter_from}</p><p className="text-sm text-slate-500">Class {paper.className} · {paper.generationSource === "learning_cycle" ? "Learning Cycle" : "Manual"} · {paper.paperStatus}</p></div>)}{!childData?.papers?.length && <p className="text-sm text-slate-500">No papers available yet.</p>}</section></div></>}</>}
     </div></UILayout>;
 };
+
+const Dashboard = () => {
+  const role = localStorage.getItem("role") || "";
+  // Restore the full learning dashboard from the reference backup for student accounts.
+  // Parent, teacher and admin dashboards continue using the current role-specific view.
+  if (role === "child" || role === "student") {
+    return <ChildLearningDashboard />;
+  }
+  return <RoleDashboard />;
+};
+
 export default Dashboard;
