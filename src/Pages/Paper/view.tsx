@@ -120,27 +120,6 @@ const PaperView = () => {
   const childGrade = paperData?.children?.grade || "";
   const [copied, setCopied] = useState(false);
   const [showMessage, setShowMessage] = useState(false);
-  // All React state and effects must live at the component's top level.
-  // Keeping these hooks inside renderQuestions caused React error #300 when
-  // the page switched between loading, error, and loaded states.
-  const [selectedChild, setSelectedChild] = useState(isChildLogin ? (loggedInChildId || "") : "");
-  const [generatedLink, setGeneratedLink] = useState("");
-  const [selectedOption, setSelectedOption] = useState("");
-  const [childOptions, setChildOptions] = useState<any[]>([]);
-  const [showPopup, setShowPopup] = useState(false);
-  const [showGeneratedLink, setShowGeneratedLink] = useState(false);
-
-  useEffect(() => {
-    if (isChildLogin) {
-      setSelectedChild(loggedInChildId || "");
-      return;
-    }
-    const options = children?.data?.map((child: any) => ({
-      label: child.name,
-      value: child._id,
-    })) || [];
-    setChildOptions(options);
-  }, [children?.data, isChildLogin, loggedInChildId]);
 
   console.log('childName >>> ', singlePaper?.data);
   
@@ -165,6 +144,22 @@ const PaperView = () => {
   const percentage = Math.max(0, (obtainedMarks / totalMarks) * 100).toFixed(2);
 
   const renderQuestions = () => {
+    const [selectedChild, setSelectedChild] = useState(isChildLogin ? (loggedInChildId || "") : "");
+    const [generatedLink, setGeneratedLink] = useState("");
+    const [selectedOption, setSelectedOption] = useState("");
+    const [childOptions, setChildOptions] = useState([]);
+    const [showPopup, setShowPopup] = useState(false);
+    const [showGeneratedLink, setShowGeneratedLink] = useState(false);
+
+    useEffect(() => {
+      if (isChildLogin) { setSelectedChild(loggedInChildId || ""); return; }
+      const options = children?.data?.map((child) => ({
+        label: child.name,
+        value: child._id,
+      }));
+      setChildOptions(options);
+    }, [children?.data, isChildLogin, loggedInChildId]);
+
     const handleCopyOtp = () => {
       if (OTP) {
         navigator.clipboard.writeText(OTP);
