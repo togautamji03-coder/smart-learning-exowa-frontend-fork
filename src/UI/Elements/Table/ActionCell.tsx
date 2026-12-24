@@ -27,6 +27,7 @@ interface ActionCellProps {
   chatEntity?: string;
   onSync?: (id: string) => void;
   actionsConfig?: ActionConfig[];
+  viewLabel?: string;
 }
 
 const ActionCell: React.FC<ActionCellProps> = ({
@@ -35,6 +36,7 @@ const ActionCell: React.FC<ActionCellProps> = ({
   formComponent,
   deleteComponent,
   actionsConfig,
+  viewLabel = "View",
 }) => {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -53,7 +55,7 @@ const ActionCell: React.FC<ActionCellProps> = ({
           onClick={() => navigate(`/${viewUrl}/${selectedRow._id}`)}
         >
           {/* <EyeIcon width={20} /> */}
-          View
+          {viewLabel}
         </UIButton>
       )}
       {actions?.update && (

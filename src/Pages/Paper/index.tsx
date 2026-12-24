@@ -385,10 +385,17 @@ const Papers = () => {
           },
         };
 
+        const isLearningCyclePaper = updatedRow.original?.generationSource === "learning_cycle";
+        const learningCycleAttempt = isLearningCyclePaper ? getLearningCycleAttempt(updatedRow.original) : null;
+        const isSubmitted = isLearningCyclePaper
+          ? ["Submitted", "Evaluated"].includes(String(learningCycleAttempt?.status || ""))
+          : Array.isArray(updatedRow.original?.answers) && updatedRow.original.answers.length > 0;
+
         return (
           <ActionCell
             row={updatedRow}
             viewUrl="papers"
+            viewLabel={isSubmitted ? "View" : "Attempt"}
             formComponent="addPaper"
             deleteComponent={userRole === "admin" ? "deletePaper" : undefined}
             actionsConfig={[
