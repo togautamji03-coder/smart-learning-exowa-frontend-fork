@@ -23,10 +23,19 @@ const PaperView = () => {
   const navigate = useNavigate();
   const [assignPaper] = useAssignPaperMutation();
   const [urlDate, setUrlUpdate] = useState(false);
-  const { data: singlePaper, refetch: DetailRefetch } = useGetSinglePaperQuery(
-    id,
-    { skip: !id }
-  );
+  const {
+    currentData: singlePaper,
+    refetch: DetailRefetch,
+    isLoading: paperLoading,
+    isFetching: paperFetching,
+    isSuccess: paperLoadSucceeded,
+    isError: paperLoadFailed,
+  } = useGetSinglePaperQuery(id, {
+    skip: !id,
+    // Always revalidate on entry. A cached Paper can briefly contain the
+    // pre-submission snapshot; do not render action buttons from that snapshot.
+    refetchOnMountOrArgChange: true,
+  });
 
   const storedUser = (() => {
     try { return JSON.parse(localStorage.getItem("user") || "null"); }
@@ -76,7 +85,11 @@ const PaperView = () => {
     || paperData?.paperType === "LearningCycle"
     || Boolean(completionId);
   const [learningCycleAssessment, setLearningCycleAssessment] = useState<any>(null);
-  const [learningCycleAssessmentLoading, setLearningCycleAssessmentLoading] = useState(false);
+  // Keep the detail page in a neutral loading state until the paper type and,
+  // for child logins, the student's Learning Cycle attempt have both resolved.
+  // This prevents the non-submitted controls from flashing before the attempt
+  // status arrives.
+  const [learningCycleAssessmentLoading, setLearningCycleAssessmentLoading] = useState(true);
   const [learningCycleAssessmentError, setLearningCycleAssessmentError] = useState("");
 
   // A Learning Cycle paper is a shared question source. Its submitted answers
@@ -520,8 +533,10 @@ const PaperView = () => {
             </div>
           )}
           <div className="border border-dark p-4 md:p-6 rounded-lg shadow">
-            {isLearningCyclePaper && isChildLogin && learningCycleAssessmentLoading ? (
-              <p className="py-8 text-center text-sm text-gray-500">Loading your assessment and submitted answers…</p>
+            {paperLoading || paperFetching || !paperLoadSucceeded || !singlePaper || (isLearningCyclePaper && isChildLogin && (learningCycleAssessmentLoading || (!learningCycleAssessment && !learningCycleAssessmentError))) ? (
+              <p className="py-8 text-center text-sm text-gray-500">Loading paper and checking submission status…</p>
+            ) : paperLoadFailed ? (
+              <p className="py-8 text-center text-sm text-red-600">Unable to load this paper. Please refresh and try again.</p>
             ) : isLearningCyclePaper && isChildLogin && learningCycleAssessmentError ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
                 {learningCycleAssessmentError}
